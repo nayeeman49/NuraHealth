@@ -64,7 +64,7 @@ const MIME = {
 function serveStatic(req, res, urlPath) {
   let p = decodeURIComponent(urlPath);
   if (p === '/') p = '/index.html';
-  if (p === '/patient' || p === '/doctor') p += '.html';
+  if (p === '/patient' || p === '/doctor' || p === '/about') p += '.html';
   const abs = path.join(PUBLIC, p);
   if (!abs.startsWith(PUBLIC) || !fs.existsSync(abs) || fs.statSync(abs).isDirectory()) return send(res, 404, { error: 'Not found' });
   const stat = fs.statSync(abs);
@@ -220,7 +220,8 @@ route('POST', '/api/cases/:id/submit', async (req, res, { id }) => {
   if (Array.isArray(b.transcript)) c.transcript = b.transcript.slice(-200);
   c.status = 'new';
   c.submittedAt = new Date().toISOString();
-  logEvent(c, 'submit', b.by === 'doctor' ? 'Notes submitted by the doctor (call ended early)' : b.by === 'patient' ? 'Notes submitted when the call ended' : 'Ava submitted the notes');
+  if (b.source === 'self') c.source = 'self';
+  logEvent(c, 'submit', c.source === 'self' ? 'Patient filled in the notes themselves (voice dictation or typing)' : b.by === 'doctor' ? 'Notes submitted by the doctor (call ended early)' : b.by === 'patient' ? 'Notes submitted when the call ended' : 'Ava submitted the notes');
   c.triage = { status: 'pending' }; c.evidence = { status: 'pending' }; c.nearby = { status: 'pending' };
   touch(c);
   broadcast('notify', { kind: 'new_case', caseId: c.id, title: `New case: ${c.patient.name}`, body: c.intake.chief_complaint || 'Case submitted' });
@@ -441,6 +442,17 @@ route('POST', '/api/doctor/voice', async (req, res) => {
   try {
     db.doctor.voiceId = await eleven.cloneVoice(`${doctorProfile().name} (FirstLook twin)`, buf, mime, `sample.${ext}`);
     save(); send(res, 200, doctorProfile());
+  } catch (e) { send(res, 502, { error: e.message }); }
+});
+
+// Dictation fallback for browsers without the Web Speech API (e.g. Firefox): ElevenLabs Scribe.
+route('POST', '/api/stt', async (req, res) => {
+  if (!cfg().elevenKey) return send(res, 501, { error: 'Set ELEVENLABS_API_KEY to enable server dictation.' });
+  const buf = await readBody(req, 15 * 1024 * 1024);
+  if (!buf.length) return send(res, 400, { error: 'No audio received.' });
+  try {
+    const u = new URL(req.url, 'http://x');
+    send(res, 200, { text: await eleven.stt(buf, req.headers['content-type'] || 'audio/webm', u.searchParams.get('lang') || undefined) });
   } catch (e) { send(res, 502, { error: e.message }); }
 });
 

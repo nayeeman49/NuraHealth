@@ -3,370 +3,253 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>FirstLook · Your appointment starts before you arrive</title>
+<title>FirstLook · Sign in</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%230f9b8e'/><circle cx='50' cy='50' r='18' fill='white'/></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/css/app.css" />
 <style>
   body::before, body::after { display: none; }
-  html { scroll-behavior: smooth; }
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px; }
+  body { background: #05080e; color: #fff; min-height: 100vh; overflow-x: hidden; }
 
-  /* ---------- announcement + nav ---------- */
-  .announce { position: relative; z-index: 60; background: #fff; color: var(--text); text-align: center; font-size: 13px; font-weight: 600; padding: 9px 16px; }
-  .announce a { margin-left: 8px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .lnav { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); z-index: 50; width: min(1160px, calc(100% - 40px)); display: flex; align-items: center; gap: 28px; padding: 14px 4px; color: #fff; transition: all .35s var(--ease); }
-  .lnav.stuck { position: fixed; top: 12px; padding: 10px 12px 10px 18px; border-radius: 18px; background: rgba(12,16,24,.55); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 16px 40px -18px rgba(0,0,0,.5); }
-  .lnav .brand { color: #fff; font-weight: 700; }
-  .lnav .brand-mark { box-shadow: none; }
-  .links { display: flex; gap: 26px; }
-  .links a { color: rgba(255,255,255,.78); font-weight: 500; font-size: 14px; }
-  .links a:hover { color: #fff; text-decoration: none; }
-  .pill-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; transition: all .25s var(--ease); white-space: nowrap; }
-  .pill-btn:hover { text-decoration: none; transform: translateY(-1px); }
-  .pill-btn.light { background: #fff; color: #0b1018; }
-  .pill-btn.light:hover { box-shadow: 0 10px 30px -8px rgba(255,255,255,.45); }
-  .pill-btn.line { color: #fff; border: 1px solid rgba(255,255,255,.55); }
-  .pill-btn.line:hover { background: rgba(255,255,255,.12); }
-  .pill-btn.text { color: rgba(255,255,255,.8); padding: 9px 6px; }
-  .pill-btn.lg { padding: 14px 26px; font-size: 15.5px; }
+  /* ---------- background video ---------- */
+  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .bg video, .bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: zoom 40s ease-in-out infinite alternate; }
+  @keyframes zoom { to { transform: scale(1.08); } }
+  .bg::after { content: ''; position: absolute; inset: 0; background:
+    linear-gradient(90deg, rgba(5,8,14,.82) 0%, rgba(5,8,14,.45) 48%, rgba(5,8,14,.55) 100%),
+    linear-gradient(0deg, rgba(5,8,14,.75), transparent 40%); }
+  canvas#wave { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 34vh; z-index: 1; pointer-events: none; opacity: .75; }
 
-  /* ---------- cinematic hero ---------- */
-  .hero { position: relative; min-height: calc(100vh - 38px); display: flex; flex-direction: column; overflow: hidden; color: #fff; background: #070b12; }
-  .stage .phone, .stage .dcard { color: #101828; }
-  .scene { position: absolute; inset: -6%; z-index: 0; animation: slowzoom 30s ease-in-out infinite alternate; }
-  @keyframes slowzoom { to { transform: scale(1.08) translate(-1.5%, 1%); } }
-  .scene .g1 { position: absolute; inset: 0; background: radial-gradient(1100px 700px at 15% 10%, rgba(15,155,142,.55), transparent 60%), radial-gradient(900px 700px at 90% 85%, rgba(109,106,254,.55), transparent 60%), radial-gradient(700px 500px at 60% 30%, rgba(80,140,255,.25), transparent 65%), linear-gradient(160deg, #0a1220, #0d1426 50%, #120f2a); }
-  .beam { position: absolute; width: 60vw; height: 160vh; top: -30vh; background: linear-gradient(90deg, transparent, rgba(255,255,255,.07), transparent); filter: blur(30px); transform: rotate(18deg); animation: sweep 14s ease-in-out infinite; }
-  .beam.b2 { animation-delay: -7s; opacity: .7; }
-  @keyframes sweep { 0% { left: -60vw; } 100% { left: 110vw; } }
-  .dots span { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.55); animation: float 12s linear infinite; }
-  @keyframes float { from { transform: translateY(0); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateY(-60vh); opacity: 0; } }
-  .grain { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .09; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; animation: slowzoom 30s ease-in-out infinite alternate; }
-  .hero.has-video .scene { display: none; }
-  .hero.has-video::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(5,8,14,.7) 0%, rgba(5,8,14,.35) 50%, rgba(5,8,14,.05) 100%), linear-gradient(0deg, rgba(5,8,14,.55), transparent 35%); }
-  .hero-inner { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center; padding-top: 130px; padding-bottom: 40px; }
-  .hero.has-video .hero-inner { grid-template-columns: minmax(0, 560px); }
-  .hero.has-video .stage { display: none; }
-  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); font-size: 13px; font-weight: 600; color: rgba(255,255,255,.9); backdrop-filter: blur(8px); }
+  /* ---------- layout ---------- */
+  .top { position: relative; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 22px 36px; }
+  .top .brand { color: #fff; }
+  .top .brand-mark { box-shadow: 0 0 30px -4px rgba(15,155,142,.8); }
+  .top a.lnk { color: rgba(255,255,255,.72); font-weight: 600; font-size: 14px; }
+  .top a.lnk:hover { color: #fff; text-decoration: none; }
+  main.portal { position: relative; z-index: 2; max-width: 1240px; margin: 0 auto; padding: 4vh 36px 60px; display: grid; grid-template-columns: 1.05fr minmax(380px, 460px); gap: 64px; align-items: center; min-height: calc(100vh - 90px); }
+
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); font-size: 13px; font-weight: 600; color: rgba(255,255,255,.9); backdrop-filter: blur(8px); }
   .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: #5ee6cf; animation: pulse 2s infinite; }
-  .hero h1 { font-size: clamp(46px, 5.6vw, 80px); line-height: 1.02; letter-spacing: -0.045em; font-weight: 500; margin: 22px 0 0; }
-  .hero h1 em { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; background: linear-gradient(100deg, #7ef0dc 0%, #b8b6ff 80%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .06em; }
-  .hero p.lead { font-size: 18px; font-weight: 400; color: rgba(255,255,255,.75); max-width: 470px; margin: 22px 0 30px; line-height: 1.6; }
-  .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
-  .badges { margin-top: 34px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
-  .badges .bd { display: flex; align-items: center; gap: 8px; font-size: 12px; color: rgba(255,255,255,.65); line-height: 1.25; }
-  .badges .bd b { display: block; color: #fff; font-size: 13px; font-weight: 700; }
-  .badges .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); font-size: 14px; }
-  .strip { position: relative; z-index: 2; border-top: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); backdrop-filter: blur(10px); overflow: hidden; padding: 20px 0; }
-  .strip .track { display: flex; gap: 64px; width: max-content; animation: scrollx 36s linear infinite; }
-  .strip span { font-size: 17px; font-weight: 700; color: rgba(255,255,255,.55); white-space: nowrap; letter-spacing: -0.01em; }
-  .strip span.serif { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: 20px; }
-  .strip span.mono { font-family: var(--mono); font-size: 14px; letter-spacing: .04em; }
-  .stage-wrap { perspective: 1400px; }
-  .stage { transform: rotateY(var(--ry, -6deg)) rotateX(var(--rx, 3deg)); transition: transform .5s var(--ease); transform-style: preserve-3d; }
-  .play-hint { position: absolute; right: 16px; top: 12px; z-index: 3; font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,.55); }
+  h1 { font-size: clamp(44px, 5.4vw, 78px); line-height: 1.02; letter-spacing: -0.045em; font-weight: 500; margin: 22px 0 0; }
+  h1 em { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; background: linear-gradient(100deg, #7ef0dc 0%, #b8b6ff 80%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .06em; }
+  .lead { font-size: 18px; color: rgba(255,255,255,.74); max-width: 500px; margin: 22px 0 28px; line-height: 1.6; }
+  .status-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .st { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); color: rgba(255,255,255,.75); }
+  .st i { width: 7px; height: 7px; border-radius: 50%; background: #f5b74a; }
+  .st.on i { background: #3ee08f; box-shadow: 0 0 10px #3ee08f; }
+  .st small { font-weight: 500; opacity: .7; }
 
-  /* ---------- animated product scene ("video") ---------- */
-  .stage { position: relative; aspect-ratio: 1.12; border-radius: 30px; background: linear-gradient(160deg, rgba(20,30,48,.85), rgba(26,34,62,.85)); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 60px 120px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.1); overflow: hidden; backdrop-filter: blur(6px); }
-  .stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(500px 300px at 20% 10%, rgba(15,155,142,.35), transparent 60%), radial-gradient(500px 340px at 90% 90%, rgba(109,106,254,.35), transparent 60%); }
-  .rec { position: absolute; top: 16px; left: 18px; display: flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,.55); z-index: 3; }
-  .rec i { width: 8px; height: 8px; border-radius: 50%; background: #ff5f57; animation: pulse 1.4s infinite; }
-  .prog { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width: 0; z-index: 3; }
-  .phone { position: absolute; left: 7%; top: 11%; width: 38%; height: 80%; border-radius: 30px; background: #fbfcfe; box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); padding: 16px 14px; display: flex; flex-direction: column; align-items: center; overflow: hidden; z-index: 2; }
-  .phone .notch { width: 34%; height: 5px; border-radius: 5px; background: #e3e7ee; margin-bottom: 14px; }
-  .s-orb { position: relative; width: 46%; aspect-ratio: 1; display: grid; place-items: center; margin-top: 4px; }
-  .s-orb::before, .s-orb::after { content: ''; position: absolute; inset: -14%; border-radius: 44% 56% 52% 48%; background: radial-gradient(circle, rgba(15,155,142,.28), rgba(15,155,142,0) 70%); animation: morph 4s ease-in-out infinite; }
-  .s-orb::after { inset: -6%; background: radial-gradient(circle, rgba(109,106,254,.22), transparent 70%); animation-duration: 5.5s; animation-direction: reverse; }
-  .stage.talk .s-orb::before { animation-duration: 1.1s; }
-  .s-face { width: 72%; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(135deg, #5bc8b5, #6d6afe); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 20px; border: 3px solid #fff; box-shadow: 0 8px 20px -6px rgba(16,24,40,.35); position: relative; z-index: 1; overflow: hidden; }
-  .s-face video { width: 100%; height: 100%; object-fit: cover; }
-  @keyframes morph { 0%, 100% { border-radius: 44% 56% 52% 48%; transform: rotate(0) scale(1); } 50% { border-radius: 56% 44% 46% 54%; transform: rotate(40deg) scale(1.08); } }
-  .s-cap { min-height: 64px; margin-top: 12px; text-align: center; font-size: 12.5px; font-weight: 700; line-height: 1.35; color: #101828; padding: 0 4px; }
-  .s-you { min-height: 34px; text-align: center; font-size: 11.5px; color: #4b47d6; padding: 0 4px; }
-  .s-chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; }
-  .s-chip { font-size: 9.5px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: #eef1f6; color: #9aa3b5; transition: all .4s var(--ease); }
-  .s-chip.on { background: var(--accent-soft); color: var(--accent-strong); transform: scale(1.06); }
-  .s-photo { position: absolute; inset: 0; background: #0d1117; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .35s; z-index: 4; }
-  .s-photo.on { opacity: 1; }
-  .s-photo .frame { width: 70%; aspect-ratio: .8; border: 2px dashed rgba(255,255,255,.5); border-radius: 16px; background: radial-gradient(circle at 40% 45%, rgba(220,90,90,.6) 0 14%, transparent 30%), radial-gradient(circle at 60% 60%, rgba(220,90,90,.45) 0 10%, transparent 26%), linear-gradient(160deg, #e2b49a, #c99478); }
-  .s-flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 5; pointer-events: none; }
-  .s-flash.on { animation: flashfx .5s ease; }
-  @keyframes flashfx { 0% { opacity: .9; } 100% { opacity: 0; } }
-  .path { position: absolute; left: 44%; top: 50%; width: 14%; height: 2px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 6px, transparent 6px 12px); z-index: 1; }
-  .path i { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); opacity: 0; }
-  .path.go i { animation: travel 1.1s ease-in-out; }
-  @keyframes travel { 0% { left: 0; opacity: 1; } 100% { left: 100%; opacity: 1; } }
-  .doc { position: absolute; right: 6%; top: 16%; width: 42%; display: grid; gap: 10px; z-index: 2; }
-  .dcard { background: #fff; border-radius: 18px; padding: 13px 14px; box-shadow: 0 24px 50px -20px rgba(0,0,0,.6); opacity: 0; transform: translateY(14px) scale(.97); transition: all .55s var(--ease); }
-  .dcard.on { opacity: 1; transform: none; }
-  .dcard small { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9aa3b5; margin-bottom: 4px; }
-  .dcard b { font-size: 13.5px; }
-  .drow { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5d6679; margin-top: 3px; }
-  .bars { display: grid; gap: 6px; margin-top: 8px; }
-  .bar2 { display: grid; grid-template-columns: 54px 1fr 28px; gap: 6px; align-items: center; font-size: 10.5px; color: #5d6679; font-weight: 700; }
-  .bar2 span.t { height: 6px; border-radius: 6px; background: #eef1f6; overflow: hidden; }
-  .bar2 span.t i { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--c); transition: width 1s var(--ease); }
-  .bar2 em { font-style: normal; font-family: var(--mono); font-size: 10px; text-align: right; }
-  .vid { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; }
-  .vid .th { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #8b8cf8, #5bc8b5); display: grid; place-items: center; color: #fff; font-size: 16px; position: relative; overflow: hidden; }
-  .vid .th::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: translateX(-100%); animation: sheen 1.6s infinite; }
-  @keyframes sheen { to { transform: translateX(100%); } }
-  .s-toast { position: absolute; right: 6%; bottom: 8%; z-index: 3; background: rgba(255,255,255,.95); border-radius: 14px; padding: 10px 13px; font-size: 12px; font-weight: 700; display: flex; gap: 8px; align-items: center; box-shadow: 0 20px 40px -16px rgba(0,0,0,.6); opacity: 0; transform: translateY(10px); transition: all .45s var(--ease); }
-  .s-toast.on { opacity: 1; transform: none; }
-
-  /* ---------- marquee ---------- */
-  .marquee { border-block: 1px solid var(--line); background: var(--surface); overflow: hidden; padding: 18px 0; }
-  .marquee .track { display: flex; gap: 48px; width: max-content; animation: scrollx 32s linear infinite; }
-  .marquee span { font-weight: 700; color: var(--muted); font-size: 15px; white-space: nowrap; display: inline-flex; gap: 10px; align-items: center; }
-  .marquee span::before { content: '✦'; color: var(--accent); }
-  @keyframes scrollx { to { transform: translateX(-50%); } }
-
-  /* ---------- sections ---------- */
-  section.blk { padding: 110px 0; }
-  .kicker { font-size: 12.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong); }
-  h2.big { font-size: clamp(32px, 4vw, 52px); letter-spacing: -0.045em; line-height: 1.05; margin: 12px 0 14px; max-width: 760px; }
-  .sub { color: var(--muted); font-size: 18px; max-width: 620px; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 48px; }
-  .stepc { padding: 26px; border-radius: 26px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); transition: transform .35s var(--ease), box-shadow .35s; }
-  .stepc:hover { transform: translateY(-6px); box-shadow: var(--shadow-lg); }
-  .stepc .n { font-family: var(--mono); font-size: 12px; color: var(--dim); }
-  .stepc h3 { font-size: 21px; margin: 6px 0 8px; }
-  .stepc p { color: var(--muted); margin: 0; }
-  .ill { height: 150px; border-radius: 18px; margin-bottom: 20px; position: relative; overflow: hidden; background: var(--surface-2); display: grid; place-items: center; }
-  .ill.a { background: linear-gradient(135deg, #e2f5f2, #f3f5f9); }
-  .ill.b { background: linear-gradient(135deg, #fff1e6, #f3f5f9); }
-  .ill.c { background: linear-gradient(135deg, #efeeff, #f3f5f9); }
-  .wave { display: flex; gap: 5px; align-items: center; height: 60px; }
-  .wave i { width: 6px; border-radius: 6px; background: var(--accent); animation: eq 1s ease-in-out infinite; }
-  .wave i:nth-child(odd) { background: var(--accent-2); }
-  @keyframes eq { 0%, 100% { height: 14px; } 50% { height: 56px; } }
-  .cam { width: 92px; height: 110px; border-radius: 16px; border: 2px dashed #f2a76b; display: grid; place-items: center; font-size: 30px; animation: bob 3s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(-8px) rotate(-2deg); } }
-  .mini-doc { width: 76%; background: #fff; border-radius: 14px; padding: 12px; box-shadow: var(--shadow); }
-  .mini-doc .l { height: 8px; border-radius: 8px; background: #e7eaf1; margin: 7px 0; }
-  .mini-doc .l.s { width: 60%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); animation: grow 2.4s var(--ease) infinite; }
-  @keyframes grow { 0% { width: 0; } 60%, 100% { width: 72%; } }
-  .split { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center; }
-  .ticks { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 14px; }
-  .ticks li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; font-size: 16px; }
-  .ticks li::before { content: '✓'; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); font-weight: 800; }
-  .ticks b { display: block; }
-  .ticks span { color: var(--muted); font-size: 14.5px; }
-  .console { border-radius: 26px; background: var(--surface); box-shadow: var(--shadow-lg); border: 1px solid var(--line); padding: 20px; }
-  .crow { display: grid; grid-template-columns: 50px 1fr auto; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; transition: background .3s; }
-  .crow.on { background: var(--surface-2); }
-  .crow .tm { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
-  .crow b { font-size: 14px; } .crow small { display: block; color: var(--muted); font-size: 12.5px; }
-  .tri { margin-top: 14px; padding: 16px; border-radius: 18px; background: var(--surface-2); }
-  .tri .w { font-size: 26px; font-weight: 800; color: var(--routine); letter-spacing: -0.03em; }
-  .cta { margin: 0 auto 90px; max-width: 1160px; border-radius: 34px; padding: 70px 40px; text-align: center; color: #fff; background: radial-gradient(600px 300px at 20% 0%, rgba(255,255,255,.18), transparent 60%), linear-gradient(120deg, #0f9b8e, #4f5bd5); box-shadow: var(--shadow-lg); }
-  .cta h2 { font-size: clamp(30px, 4vw, 48px); letter-spacing: -0.04em; }
-  .cta p { opacity: .85; font-size: 18px; margin: 12px 0 28px; }
-  .cta .btn { background: #fff; color: var(--text); border: 0; }
-  .cta .btn.ghost { background: rgba(255,255,255,.15); color: #fff; }
-  footer { text-align: center; color: var(--dim); font-size: 13px; padding: 0 0 40px; }
-  .reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: calc(var(--d, 0) * 90ms); }
-  .reveal.in { opacity: 1; transform: none; }
-  @media (max-width: 980px) {
-    .hero-inner, .split { grid-template-columns: 1fr; }
-    .announce { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lnav { top: 36px; gap: 12px; } .lnav .pill-btn.text { display: none; }
-    .steps { grid-template-columns: 1fr; }
-    .links { display: none; }
-    .stage { aspect-ratio: .95; }
+  /* ---------- glass card ---------- */
+  .glass { position: relative; border-radius: 30px; padding: 28px; background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4); box-shadow: 0 50px 120px -30px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.18); animation: rise .9s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.98); } }
+  .glass h2 { font-size: 24px; letter-spacing: -0.03em; }
+  .glass .sub { color: rgba(255,255,255,.65); font-size: 14px; margin-top: 4px; }
+  .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 5px; border-radius: 16px; background: rgba(0,0,0,.28); margin: 20px 0 18px; }
+  .tabs button { position: relative; z-index: 1; border: 0; background: none; padding: 11px 10px; font-weight: 700; font-size: 14.5px; color: rgba(255,255,255,.65); cursor: pointer; border-radius: 12px; transition: color .25s; }
+  .tabs button[aria-selected="true"] { color: #0b1018; }
+  .tabs .slider { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 12px; background: #fff; box-shadow: 0 8px 22px -8px rgba(0,0,0,.5); transition: transform .4s var(--ease); }
+  .tabs[data-tab="gp"] .slider { transform: translateX(100%); }
+  form.pane { display: grid; gap: 13px; }
+  form.pane.hidden { display: none; }
+  .f label { display: block; font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,.72); margin-bottom: 6px; letter-spacing: .01em; }
+  .f input, .f select { width: 100%; padding: 13px 14px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16); background: rgba(5,8,14,.45); color: #fff; font: inherit; font-size: 15px; outline: none; transition: border-color .2s, box-shadow .2s; }
+  .f select option { color: #101828; }
+  .f input::placeholder { color: rgba(255,255,255,.38); }
+  .f input:focus, .f select:focus { border-color: #5ee6cf; box-shadow: 0 0 0 4px rgba(94,230,207,.16); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .how { display: grid; gap: 10px; margin-top: 4px; }
+  .how-title { font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,.72); }
+  .opt { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; text-align: left; padding: 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #fff; cursor: pointer; transition: all .25s var(--ease); }
+  .opt:hover:not(:disabled) { background: rgba(255,255,255,.13); transform: translateY(-2px); border-color: rgba(255,255,255,.3); }
+  .opt:disabled { opacity: .55; cursor: not-allowed; }
+  .opt .ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font-size: 20px; background: linear-gradient(135deg, rgba(15,155,142,.9), rgba(109,106,254,.9)); }
+  .opt.alt .ic { background: rgba(255,255,255,.14); }
+  .opt b { display: block; font-size: 15px; }
+  .opt span { display: block; font-size: 12.5px; color: rgba(255,255,255,.62); line-height: 1.35; }
+  .opt .go { font-size: 18px; opacity: .7; }
+  .primary { width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #fff; color: #0b1018; font-weight: 800; font-size: 15.5px; cursor: pointer; transition: all .25s var(--ease); }
+  .primary:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -10px rgba(255,255,255,.45); }
+  .note { font-size: 12px; color: rgba(255,255,255,.5); text-align: center; line-height: 1.45; }
+  .divider { display: flex; align-items: center; gap: 12px; color: rgba(255,255,255,.45); font-size: 12px; font-weight: 700; margin: 18px 0 12px; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.14); }
+  .demo { display: flex; gap: 10px; }
+  .demo a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 14px; font-weight: 700; transition: background .2s; }
+  .demo a:hover { background: rgba(255,255,255,.1); text-decoration: none; }
+  .err { color: #ffb4b4; font-size: 13px; min-height: 0; }
+  .fade-up { animation: fadeUp .9s var(--ease) both; animation-delay: calc(var(--d, 0) * 110ms); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (max-width: 960px) {
+    main.portal { grid-template-columns: 1fr; gap: 32px; padding: 2vh 18px 40px; }
+    .top { padding: 18px; }
+    .lead { font-size: 16px; }
   }
+  @media (prefers-reduced-motion: reduce) { .bg video { display: none; } .bg video, .bg img { animation: none; } canvas#wave { display: none; } }
 </style>
 </head>
 <body>
-<div class="announce">Built in a day at Build Circuit, Shoreditch · Voice by ElevenLabs, triage by Parallel, video by VEED<a href="/patient" target="_blank">Try the live demo →</a></div>
-<nav class="lnav" id="lnav">
+<div class="bg" aria-hidden="true">
+  <img src="/img/firstlook-loop.jpg" alt="" />
+  <video src="/img/firstlook-loop.mp4" poster="/img/firstlook-loop.jpg" autoplay muted loop playsinline></video>
+</div>
+<canvas id="wave" aria-hidden="true"></canvas>
+
+<header class="top">
   <div class="brand"><div class="brand-mark"></div>FirstLook</div>
-  <div class="links"><a href="#how">How it works</a><a href="#clinicians">For clinicians</a><a href="#built">Built with</a></div>
   <div class="spacer"></div>
-  <a class="pill-btn text" href="/doctor" target="_blank">Clinic console</a>
-  <a class="pill-btn light" href="/patient" target="_blank">Talk to Ava</a>
-</nav>
-
-<header class="hero" id="hero">
-  <div class="scene" id="scene"><div class="g1"></div><div class="beam"></div><div class="beam b2"></div><div class="dots" id="dots"></div></div>
-  <div class="grain"></div>
-  <div class="wrap hero-inner">
-    <div>
-      <span class="eyebrow fade-up"><i></i>Before your GP appointment</span>
-      <h1 class="fade-up" style="--d:1">Your appointment starts <em>before you arrive.</em></h1>
-      <p class="lead fade-up" style="--d:2">An AI nurse that listens first, so your doctor walks in already knowing the story.</p>
-      <div class="ctas fade-up" style="--d:3"><a class="pill-btn light lg" href="/patient" target="_blank">Talk to Ava →</a><a class="pill-btn line lg" href="/doctor" target="_blank">Open the clinic console</a></div>
-      <div class="badges fade-up" style="--d:4" id="built">
-        <div class="bd"><span class="ic">🎙️</span><span><b>ElevenLabs</b>Voice agent</span></div>
-        <div class="bd"><span class="ic">⚡</span><span><b>Parallel</b>Grounded triage</span></div>
-        <div class="bd"><span class="ic">🎬</span><span><b>VEED</b>Video replies</span></div>
-      </div>
-    </div>
-
-    <!-- looping product "video" -->
-    <div class="stage-wrap fade-up" style="--d:2">
-    <div class="stage" id="stage" aria-label="Animated demo of FirstLook">
-      <div class="rec"><i></i>LIVE DEMO</div>
-      <div class="play-hint" id="clock">00:00</div>
-      <div class="phone">
-        <div class="notch"></div>
-        <div class="s-orb"><div class="s-face" id="s-face">A</div></div>
-        <div class="s-cap" id="s-cap"></div>
-        <div class="s-you" id="s-you"></div>
-        <div class="s-chips"><span class="s-chip" data-c="0">Symptoms</span><span class="s-chip" data-c="1">Started</span><span class="s-chip" data-c="2">How bad</span><span class="s-chip" data-c="3">Photo</span><span class="s-chip" data-c="4">Allergies</span></div>
-        <div class="s-photo" id="s-photo"><div class="frame"></div></div>
-        <div class="s-flash" id="s-flash"></div>
-      </div>
-      <div class="path" id="path"><i></i></div>
-      <div class="doc">
-        <div class="dcard" id="d1"><small>New patient · 15:00</small><b>Sarah A., 29</b><div class="drow">Itchy red rash, left forearm · 📷 1</div></div>
-        <div class="dcard" id="d2"><small>Suggested priority · Parallel</small><b style="color:var(--routine)">Routine</b>
-          <div class="bars">
-            <div class="bar2" style="--c:var(--emergency)">Emergency<span class="t"><i data-w="4"></i></span><em>4%</em></div>
-            <div class="bar2" style="--c:var(--urgent)">Urgent<span class="t"><i data-w="14"></i></span><em>14%</em></div>
-            <div class="bar2" style="--c:var(--routine)">Routine<span class="t"><i data-w="66"></i></span><em>66%</em></div>
-            <div class="bar2" style="--c:var(--self_care)">Self-care<span class="t"><i data-w="16"></i></span><em>16%</em></div>
-          </div></div>
-        <div class="dcard" id="d3"><small>Video message · VEED</small><div class="vid"><div class="th">▶</div><div><b class="docname">Dr Khan</b><div class="drow">"Thanks for the photo, Sarah…"</div></div></div></div>
-      </div>
-      <div class="s-toast" id="s-toast">🎬 Sarah received a video from her doctor</div>
-      <div class="prog" id="prog"></div>
-    </div>
-    </div>
-  </div>
-  <div class="strip"><div class="track" id="strip">
-    <span>ElevenLabs</span><span class="serif">Parallel</span><span class="mono">VEED</span><span>NHS guidance</span><span class="serif">NICE CKS</span><span class="mono">VOICE → VIDEO</span><span>Build Circuit 2026</span><span class="serif">Shoreditch</span>
-  </div></div>
+  <a class="lnk" href="/about">About FirstLook</a>
 </header>
 
-<div class="marquee"><div class="track" id="track">
-  <span>Speaks like a real nurse</span><span>Takes a full clinical history</span><span>Asks to see what's visible</span><span>Grounded in NHS &amp; NICE guidance</span><span>Flags red flags instantly</span><span>Briefs the doctor before the appointment</span><span>Replies with a video from the doctor</span>
-</div></div>
+<main class="portal">
+  <section>
+    <span class="eyebrow fade-up"><i></i>AI triage for GP practices</span>
+    <h1 class="fade-up" style="--d:1">Your appointment starts <em>before you arrive.</em></h1>
+    <p class="lead fade-up" style="--d:2">Patients talk to Ava, our AI nurse, or fill in their notes by voice. Clinicians get a triaged brief, grounded in NHS guidance, before the patient walks in.</p>
+    <div class="status-row fade-up" style="--d:3" id="status" aria-live="polite"></div>
+  </section>
 
-<section class="blk" id="how">
-  <div class="wrap">
-    <div class="kicker reveal">How it works</div>
-    <h2 class="big reveal" style="--d:1">Talk for two minutes. Walk in understood.</h2>
-    <p class="sub reveal" style="--d:2">No forms, no hold music. The patient talks naturally; FirstLook turns it into a brief a clinician can take in at a glance.</p>
-    <div class="steps">
-      <div class="stepc reveal" style="--d:1"><div class="ill a"><div class="wave"><i style="animation-delay:-.1s"></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.7s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.15s"></i></div></div><div class="n">01 · ElevenLabs</div><h3>Talk it through</h3><p>Ava takes a proper history in a natural voice conversation, and her notes fill in live as the patient speaks.</p></div>
-      <div class="stepc reveal" style="--d:2"><div class="ill b"><div class="cam">📷</div></div><div class="n">02 · Camera</div><h3>Show, don't describe</h3><p>When something is visible, Ava opens the camera, and the photo goes straight into the doctor's brief.</p></div>
-      <div class="stepc reveal" style="--d:3"><div class="ill c"><div class="mini-doc"><div class="l"></div><div class="l s"></div><div class="l" style="width:80%"></div><div class="l" style="width:45%"></div></div></div><div class="n">03 · Parallel + VEED</div><h3>Walk in understood</h3><p>The doctor sees a triaged brief grounded in live NHS guidance, and can reply with a video in their own voice.</p></div>
+  <section class="glass" aria-label="Sign in">
+    <h2>Sign in</h2>
+    <div class="sub">Choose who you are to continue.</div>
+    <div class="tabs" role="tablist" data-tab="patient" id="tabs">
+      <div class="slider"></div>
+      <button role="tab" aria-selected="true" aria-controls="patient-pane" id="tab-patient" type="button">🙋 Patient</button>
+      <button role="tab" aria-selected="false" aria-controls="gp-pane" id="tab-gp" type="button">🩺 GP / Clinician</button>
     </div>
-  </div>
-</section>
 
-<section class="blk" id="clinicians" style="padding-top:20px">
-  <div class="wrap split">
-    <div>
-      <div class="kicker reveal">For clinicians</div>
-      <h2 class="big reveal" style="--d:1">Every appointment starts with the story already told.</h2>
-      <ul class="ticks">
-        <li class="reveal" style="--d:2"><div><b>A brief, not a transcript</b><span>Complaint, onset, severity, allergies and warning signs at a glance.</span></div></li>
-        <li class="reveal" style="--d:3"><div><b>Priority you can check</b><span>Probabilities from Parallel's web-grounded decisions model, with the sources.</span></div></li>
-        <li class="reveal" style="--d:4"><div><b>Patient history in one place</b><span>Every call, photo, triage and message on each patient's profile.</span></div></li>
-        <li class="reveal" style="--d:5"><div><b>Reply in your own face and voice</b><span>Your AI twin turns two typed sentences into a video message.</span></div></li>
-      </ul>
+    <!-- Patient -->
+    <form class="pane" id="patient-pane" role="tabpanel" aria-labelledby="tab-patient" autocomplete="on">
+      <div class="f"><label for="p-name">Full name</label><input id="p-name" name="name" required placeholder="e.g. Sarah Ahmed" autocomplete="name" /></div>
+      <div class="row2">
+        <div class="f"><label for="p-age">Age</label><input id="p-age" name="age" type="number" min="0" max="120" required placeholder="29" /></div>
+        <div class="f"><label for="p-sex">Sex</label><select id="p-sex" name="sex"><option value="female">Female</option><option value="male">Male</option><option value="other">Other / prefer not to say</option></select></div>
+      </div>
+      <div class="row2">
+        <div class="f"><label for="p-lang">Language</label><select id="p-lang" name="language"><option value="en">English</option></select></div>
+        <div class="f"><label for="p-loc">Area or postcode</label><input id="p-loc" name="location" placeholder="Shoreditch, London" /></div>
+      </div>
+      <div class="how">
+        <div class="how-title">How would you like to tell us?</div>
+        <button class="opt" type="submit" value="live" id="opt-live">
+          <span class="ic">🎙️</span><span><b>Talk to Ava</b><span id="live-sub">A 2-minute voice chat with our AI nurse</span></span><span class="go">→</span>
+        </button>
+        <button class="opt alt" type="submit" value="self" id="opt-self">
+          <span class="ic">✍️</span><span><b>Fill it in myself</b><span>Speak or type your answers into the form</span></span><span class="go">→</span>
+        </button>
+      </div>
+      <div class="err" id="p-err" role="alert"></div>
+    </form>
+
+    <!-- GP -->
+    <form class="pane hidden" id="gp-pane" role="tabpanel" aria-labelledby="tab-gp" autocomplete="on">
+      <div class="f"><label for="g-name">Your name</label><input id="g-name" name="name" required placeholder="Dr Amara Khan" autocomplete="name" /></div>
+      <div class="f"><label for="g-title">Role and practice</label><input id="g-title" name="title" placeholder="GP · FirstLook Clinic" /></div>
+      <div class="f"><label for="g-code">Practice code</label><input id="g-code" name="code" placeholder="Any code works in this prototype" autocomplete="off" /></div>
+      <button class="primary" type="submit">Open the clinic console →</button>
+      <div class="note">Prototype sign-in: there are no real accounts yet, so use fake patient data only.</div>
+    </form>
+
+    <div class="divider">or</div>
+    <div class="demo">
+      <a href="/patient?demo=1" id="demo-link">▶ Watch the demo</a>
+      <a href="#" id="demo-both" title="Opens the patient demo and the clinic console side by side">⧉ Demo both screens</a>
     </div>
-    <div class="console reveal" style="--d:2" id="console">
-      <div class="card-title">Today's patients</div>
-      <div class="crow"><span class="tm">14:40</span><div><b>James O.</b><small>Chest tightness on exertion</small></div><span class="dot-u urg-urgent"></span></div>
-      <div class="crow on"><span class="tm">15:00</span><div><b>Sarah A.</b><small>Itchy red rash, left forearm</small></div><span class="dot-u urg-routine"></span></div>
-      <div class="crow"><span class="tm">16:00</span><div><b>Priya S.</b><small>Sore throat and fever</small></div><span class="dot-u urg-routine"></span></div>
-      <div class="tri"><div class="card-title" style="margin-bottom:6px">Suggested priority</div><div class="w">Routine</div>
-        <div class="bars" style="margin-top:12px">
-          <div class="bar2" style="--c:var(--emergency)">Emergency<span class="t"><i data-w="4"></i></span><em>4%</em></div>
-          <div class="bar2" style="--c:var(--urgent)">Urgent<span class="t"><i data-w="14"></i></span><em>14%</em></div>
-          <div class="bar2" style="--c:var(--routine)">Routine<span class="t"><i data-w="66"></i></span><em>66%</em></div>
-          <div class="bar2" style="--c:var(--self_care)">Self-care<span class="t"><i data-w="16"></i></span><em>16%</em></div>
-        </div></div>
-    </div>
-  </div>
-</section>
+  </section>
+</main>
 
-<div class="wrap"><div class="cta reveal">
-  <h2>See it for yourself in two minutes.</h2>
-  <p>Open the clinic console on one screen and talk to Ava on another.</p>
-  <div class="ctas" style="justify-content:center"><a class="btn btn-lg" href="/patient" target="_blank">Talk to Ava →</a><a class="btn btn-lg ghost" href="/doctor" target="_blank">Clinic console</a></div>
-</div></div>
-<footer>FirstLook · Build Circuit 2026 · Hackathon prototype, not a medical device.</footer>
+<script type="module">
+  const $ = (s) => document.querySelector(s);
+  let cfg = { languages: { en: 'English' } };
+  try { cfg = await fetch('/api/config').then((r) => r.json()); } catch {}
 
-<script>
-  // marquee: duplicate content for a seamless loop
-  const track = document.getElementById('track'); track.innerHTML += track.innerHTML;
+  // --- service status (so you know whether the real voice agent will run)
+  const chips = [
+    ['Voice nurse', cfg.voiceAgent, cfg.voiceAgent ? 'ElevenLabs live' : 'not set up'],
+    ['Dictation', cfg.eleven || ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window), cfg.eleven ? 'ElevenLabs' : 'browser'],
+    ['Triage', cfg.parallel, cfg.parallel ? 'Parallel' : 'demo data'],
+    ['Video replies', cfg.veed, cfg.veed ? 'VEED' : 'voice only'],
+  ];
+  $('#status').innerHTML = chips.map(([n, on, s]) => `<span class="st ${on ? 'on' : ''}"><i></i>${n} <small>${s}</small></span>`).join('');
 
-  // scroll reveal
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); e.target.querySelectorAll?.('[data-w]').forEach((i) => (i.style.width = i.dataset.w + '%')); io.unobserve(e.target); } }), { threshold: .18 });
-  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-
-  const nav = document.getElementById('lnav'), hero = document.getElementById('hero');
-  addEventListener('scroll', () => nav.classList.toggle('stuck', scrollY > 60), { passive: true });
-  const strip = document.getElementById('strip'); strip.innerHTML += strip.innerHTML;
-  // floating particles
-  const dots = document.getElementById('dots');
-  for (let k = 0; k < 28; k++) { const d = document.createElement('span'); d.style.left = Math.random() * 100 + '%'; d.style.top = 60 + Math.random() * 50 + '%'; d.style.animationDelay = -Math.random() * 12 + 's'; d.style.animationDuration = 9 + Math.random() * 8 + 's'; d.style.opacity = Math.random(); dots.appendChild(d); }
-  // the demo panel tilts towards the mouse
-  const stg = document.getElementById('stage');
-  hero.addEventListener('mousemove', (e) => { const r = hero.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; stg.style.setProperty('--ry', (x * 14 - 4) + 'deg'); stg.style.setProperty('--rx', (-y * 10 + 2) + 'deg'); });
-  hero.addEventListener('mouseleave', () => { stg.style.removeProperty('--ry'); stg.style.removeProperty('--rx'); });
-
-  // optional real videos: public/media/hero.mp4 (full-bleed, Tandem-style) and public/media/nurse-intro.mp4 (Ava's face)
-  const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok && (r.headers.get('content-type') || '').startsWith('video')).catch(() => false);
-  exists('/media/hero.mp4').then((ok) => {
-    if (!ok) return;
-    const v = Object.assign(document.createElement('video'), { src: '/media/hero.mp4', autoplay: true, muted: true, loop: true, playsInline: true, className: 'hero-video' });
-    hero.prepend(v); hero.classList.add('has-video');
-  });
-  exists('/media/nurse-intro.mp4').then((ok) => {
-    if (!ok) return;
-    const f = document.getElementById('s-face'); f.textContent = '';
-    f.appendChild(Object.assign(document.createElement('video'), { src: '/media/nurse-intro.mp4', autoplay: true, muted: true, loop: true, playsInline: true }));
-  });
-
-  // the looping product scene
-  const $ = (id) => document.getElementById(id);
-  const stage = $('stage'), cap = $('s-cap'), you = $('s-you');
-  const chip = (n, on = true) => document.querySelector(`.s-chip[data-c="${n}"]`).classList.toggle('on', on);
-  const type = (el, text, speed = 26) => new Promise((res) => { el.textContent = ''; let i = 0; const t = setInterval(() => { el.textContent = text.slice(0, ++i); if (i >= text.length) { clearInterval(t); res(); } }, speed); });
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const LOOP = 17000;
-  let DOC = 'your doctor';
-  fetch('/api/config').then((r) => r.json()).then((c) => {
-    const n = (c.doctor?.name || '').trim(); if (!n) return;
-    DOC = n.replace(/^Dr\.?\s*/i, 'Dr ').split(' ').filter(Boolean).filter((w, i, a) => i === 0 || i === a.length - 1).join(' ');
-    document.querySelectorAll('.docname').forEach((el) => (el.textContent = DOC));
-  }).catch(() => {});
-  async function play() {
-    // reset
-    ['d1', 'd2', 'd3', 's-toast', 's-photo'].forEach((id) => $(id).classList.remove('on'));
-    document.querySelectorAll('.s-chip').forEach((c) => c.classList.remove('on'));
-    document.querySelectorAll('#d2 [data-w]').forEach((i) => (i.style.width = '0'));
-    cap.textContent = ''; you.textContent = '';
-    const c0 = Date.now(); clearInterval(window._clk); window._clk = setInterval(() => { const t = Math.floor((Date.now() - c0) / 1000); $('clock').textContent = `00:${String(t).padStart(2, '0')}`; }, 250);
-    const p = $('prog'); p.style.transition = 'none'; p.style.width = '0'; requestAnimationFrame(() => { p.style.transition = `width ${LOOP}ms linear`; p.style.width = '100%'; });
-
-    stage.classList.add('talk'); await type(cap, "Hi Sarah, I'm Ava. Before your appointment, what's been bothering you?"); stage.classList.remove('talk');
-    await wait(400); await type(you, 'An itchy red rash on my arm…', 32); chip(0);
-    $('d1').classList.add('on'); const path = $('path'); path.classList.remove('go'); void path.offsetWidth; path.classList.add('go');
-    await wait(700);
-    stage.classList.add('talk'); await type(cap, 'When did it start, and how bad is the itch?'); stage.classList.remove('talk');
-    you.textContent = ''; await wait(300); await type(you, 'Three days ago. About a six.', 32); chip(1); chip(2);
-    await wait(500);
-    stage.classList.add('talk'); await type(cap, "Could you show me? I'm opening your camera."); stage.classList.remove('talk');
-    await wait(300); $('s-photo').classList.add('on'); await wait(1100);
-    const fl = $('s-flash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
-    await wait(450); $('s-photo').classList.remove('on'); chip(3); you.textContent = `📷 Photo sent to ${DOC}`;
-    path.classList.remove('go'); void path.offsetWidth; path.classList.add('go');
-    await wait(600); chip(4);
-    $('d2').classList.add('on'); await wait(250); document.querySelectorAll('#d2 [data-w]').forEach((i) => (i.style.width = i.dataset.w + '%'));
-    stage.classList.add('talk'); await type(cap, `Thanks Sarah. ${DOC} has your notes now.`); stage.classList.remove('talk');
-    await wait(900); $('d3').classList.add('on');
-    await wait(1100); $('s-toast').classList.add('on');
+  // --- patient form
+  $('#p-lang').innerHTML = Object.entries(cfg.languages || { en: 'English' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('#p-loc').placeholder = cfg.defaultLocation || 'Shoreditch, London';
+  const saved = JSON.parse(localStorage.getItem('fl_patient') || 'null');
+  if (saved) for (const k of ['name', 'age', 'sex', 'language', 'location']) if (saved[k]) $(`#patient-pane [name=${k}]`).value = saved[k];
+  if (!cfg.voiceAgent) {
+    $('#opt-live').disabled = true;
+    $('#live-sub').textContent = 'Needs the ElevenLabs agent (npm run setup-agent)';
   }
-  (async function loop() { const t0 = Date.now(); await play(); await wait(Math.max(1200, LOOP - (Date.now() - t0))); loop(); })();
+  $('#patient-pane').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const mode = e.submitter?.value || 'self';
+    const p = Object.fromEntries(new FormData(e.target).entries());
+    if (!p.name?.trim() || !p.age) { $('#p-err').textContent = 'Please add your name and age.'; return; }
+    p.location = p.location || cfg.defaultLocation || '';
+    localStorage.setItem('fl_patient', JSON.stringify(p));
+    location.href = `/patient?mode=${mode}&go=1`;
+  });
+
+  // --- GP form
+  $('#g-name').value = localStorage.getItem('fl_gp_name') || cfg.doctor?.name || '';
+  $('#g-title').value = cfg.doctor?.title || '';
+  $('#gp-pane').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('#g-name').value.trim(), title = $('#g-title').value.trim();
+    if (!name) return;
+    localStorage.setItem('fl_gp_name', name);
+    try { await fetch('/api/doctor/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...(title ? { title } : {}) }) }); } catch {}
+    location.href = '/doctor';
+  });
+
+  // --- tabs
+  const setTab = (t) => {
+    $('#tabs').dataset.tab = t;
+    $('#tab-patient').setAttribute('aria-selected', t === 'patient');
+    $('#tab-gp').setAttribute('aria-selected', t === 'gp');
+    $('#patient-pane').classList.toggle('hidden', t !== 'patient');
+    $('#gp-pane').classList.toggle('hidden', t !== 'gp');
+    history.replaceState(null, '', t === 'gp' ? '#gp' : '#');
+  };
+  $('#tab-patient').onclick = () => setTab('patient');
+  $('#tab-gp').onclick = () => setTab('gp');
+  if (location.hash === '#gp') setTab('gp');
+
+  // --- demo: both screens side by side
+  $('#demo-both').onclick = (e) => {
+    e.preventDefault();
+    const w = Math.floor(screen.availWidth / 2), h = screen.availHeight;
+    window.open('/doctor', 'fl_doctor', `left=${w},top=0,width=${w},height=${h}`);
+    location.href = '/patient?demo=1';
+  };
+
+  // --- animated voice waveform over the video
+  const cv = $('#wave'), g = cv.getContext('2d');
+  const fit = () => { cv.width = cv.clientWidth * devicePixelRatio; cv.height = cv.clientHeight * devicePixelRatio; };
+  fit(); addEventListener('resize', fit);
+  const lines = [
+    { c: 'rgba(94,230,207,.55)', a: 0.32, f: 1.6, s: 0.9, p: 0 },
+    { c: 'rgba(184,182,255,.45)', a: 0.24, f: 2.3, s: -0.7, p: 2 },
+    { c: 'rgba(255,255,255,.18)', a: 0.18, f: 3.1, s: 1.3, p: 4 },
+  ];
+  (function draw(t) {
+    const W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    const talk = 0.55 + 0.45 * Math.sin(t / 1400) * Math.sin(t / 530);
+    for (const l of lines) {
+      g.beginPath();
+      for (let x = 0; x <= W; x += 6) {
+        const u = x / W;
+        const env = Math.sin(Math.PI * u) ** 1.6;
+        const y = H * 0.62 + Math.sin(u * Math.PI * 2 * l.f + t / 1000 * l.s * 3 + l.p) * H * l.a * env * talk
+          + Math.sin(u * 40 + t / 180) * H * 0.012 * env;
+        x ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.strokeStyle = l.c; g.lineWidth = 2 * devicePixelRatio; g.stroke();
+    }
+    requestAnimationFrame(draw);
+  })(0);
 </script>
 </body>
 </html>

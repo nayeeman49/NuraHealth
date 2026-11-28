@@ -174,6 +174,37 @@
     .grid2 { grid-template-columns: 1fr; }
     .topbar { padding: 12px 16px; }
   }
+
+  /* ---------- self mode: patient fills the form (speak or type) ---------- */
+  .consult.self .stage { display: none; }
+  .selfcard { display: flex; flex-direction: column; min-height: 0; padding: 22px 24px; }
+  .selfcard.hidden { display: none; }
+  .self-head { display: flex; align-items: flex-start; gap: 12px; }
+  .self-head h2 { font-size: 22px; letter-spacing: -0.03em; }
+  .self-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+  .self-progress { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; padding-top: 6px; }
+  .self-bar { height: 4px; border-radius: 4px; background: var(--surface-2); margin: 14px 0 6px; overflow: hidden; }
+  .self-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .5s var(--ease); }
+  .self-fields { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 10px 4px 10px 0; }
+  .sf label { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+  .sf label .req { color: var(--accent-strong); font-size: 11px; font-weight: 800; }
+  .sf label .hint { font-weight: 500; color: var(--dim); font-size: 12px; }
+  .sf .box { position: relative; }
+  .sf textarea { width: 100%; min-height: 46px; resize: vertical; padding: 11px 52px 11px 13px; border-radius: 13px; border: 1px solid var(--line-2); background: var(--surface); font: inherit; font-size: 15px; line-height: 1.4; outline: none; transition: border-color .2s, box-shadow .2s; }
+  .sf textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .sf.listening textarea { border-color: var(--accent-2); box-shadow: 0 0 0 4px var(--accent-2-soft); }
+  .mic { position: absolute; right: 7px; top: 7px; width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--surface-2); font-size: 15px; transition: transform .2s var(--ease), background .2s; }
+  .mic:hover { transform: scale(1.08); background: var(--accent-soft); }
+  .sf.listening .mic { background: var(--accent-2); color: #fff; animation: micPulse 1.2s infinite; }
+  @keyframes micPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(109,106,254,.45); } 50% { box-shadow: 0 0 0 9px rgba(109,106,254,0); } }
+  .interim { font-size: 13px; color: #4b47d6; min-height: 0; margin-top: 4px; font-style: italic; }
+  .sevrow { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+  .sevrow input[type=range] { width: 100%; accent-color: var(--accent); }
+  .sevrow output { font-family: var(--mono); font-weight: 700; font-size: 15px; min-width: 48px; text-align: right; }
+  .self-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding-top: 14px; border-top: 1px solid var(--line); }
+  .self-actions .spacer { flex: 1; }
+  .dictate-all { display: inline-flex; align-items: center; gap: 8px; }
+  .self-tip { font-size: 12px; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -244,6 +275,25 @@
     </div>
     <button class="btn btn-ghost btn-sm tx-toggle" id="tx-toggle">Show full conversation</button>
     <div id="transcript" class="transcript hidden"></div>
+  </section>
+
+  <section class="card selfcard hidden" id="selfcard">
+    <div id="self-emergency" class="emergency hidden"></div>
+    <div class="self-head">
+      <div>
+        <h2>Tell your doctor what's going on</h2>
+        <p>Tap 🎙️ on any box and speak, or just type. Short answers are fine. Your doctor sees these notes before your appointment.</p>
+      </div>
+      <span class="self-progress" id="self-progress">0 / 0</span>
+    </div>
+    <div class="self-bar"><i id="self-bar"></i></div>
+    <form id="self-form" class="self-fields scroll" autocomplete="off"></form>
+    <div class="self-actions">
+      <button class="btn btn-ghost btn-sm" type="button" id="self-photo">📷 Add a photo</button>
+      <span class="self-tip" id="self-tip"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-accent" type="button" id="self-submit">Send to my doctor →</button>
+    </div>
   </section>
 
   <aside class="card notes">

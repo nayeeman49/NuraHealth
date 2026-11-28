@@ -156,7 +156,7 @@ function renderDetail(fresh = false) {
   const rfPresent = i.red_flags && !/^(no|none|denies)/i.test(i.red_flags.trim());
   const media = c.media || [];
   const briefChanged = patch($('#d-brief'), `
-    <div class="card-title">Brief from Ava <span class="tag src-badge">ElevenLabs agent</span></div>
+    <div class="card-title">${c.source === 'self' ? 'Brief from the patient <span class="tag src-badge">Self-service form</span>' : 'Brief from Ava <span class="tag src-badge">ElevenLabs agent</span>'}</div>
     ${c.emergencyFlag ? `<div class="emer"><b>Red flag during intake:</b> ${esc(c.emergencyFlag.reason)}. Patient was told to call 999.</div>` : ''}
     <h2 class="cc">${i.chief_complaint ? esc(i.chief_complaint) : `<span class="ph">${live ? 'Listening…' : 'No complaint recorded'}</span>`}</h2>
     ${i.summary ? `<p class="summary-p">${esc(i.summary)}</p>` : '<div style="height:6px"></div>'}

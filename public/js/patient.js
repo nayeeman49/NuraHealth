@@ -1,6 +1,7 @@
 import { $, esc, api, patch, events, URGENCY, firstName, sevMeter, toast, chime, avatarSvg, hostOf } from './common.js';
 
 const params = new URLSearchParams(location.search);
+const MODE = params.get('mode'); // 'live' (talk to Ava) | 'self' (fill the form by voice or typing) | null
 const S = {
   config: null, doctor: null, demo: false,
   patient: null, caseId: null, caseData: null,
@@ -60,7 +61,15 @@ init();
 async function init() {
   try { S.config = await api('/api/config'); } catch { S.config = { languages: { en: 'English' }, doctor: { name: 'your doctor' } }; }
   S.doctor = S.config.doctor;
-  S.demo = !S.config.voiceAgent || params.has('demo');
+  // ?demo → scripted demo. ?mode=self → the patient fills the notes themselves (real, no agent needed).
+  // ?mode=live without an agent configured → self mode, never a fake scripted call.
+  S.demo = params.has('demo') || (!S.config.voiceAgent && !MODE);
+  S.self = !S.demo && (MODE === 'self' || (MODE === 'live' && !S.config.voiceAgent));
+  if (S.self) {
+    $('#start-btn').textContent = 'Start my notes →';
+    document.querySelector('.checkin-card .muted').textContent = 'Ten seconds, then you can speak or type your answers.';
+    if (MODE === 'live') toast({ title: 'Voice nurse not set up', body: 'Ava needs ELEVENLABS_AGENT_ID, so you can speak or type into the form instead.', icon: 'ℹ', ms: 9000 });
+  }
   $('#app-name').textContent = S.config.appName || 'FirstLook';
   if (S.demo) $('#demo-pill').classList.remove('hidden');
   $('#f-lang').innerHTML = Object.entries(S.config.languages).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
@@ -82,6 +91,8 @@ async function init() {
   renderFields([]);
   drawOrb();
   events({ case: onCaseEvent, reset: () => location.reload() });
+  // Arriving from the sign-in portal (/?go=1): details are already saved, start straight away.
+  if (params.has('go') && saved?.name && saved?.age) start();
 }
 
 function apptSlots() {
@@ -114,7 +125,7 @@ async function start() {
   const t0 = Date.now();
   setInterval(() => { if (S.submitted || S.ended) return; const s = Math.floor((Date.now() - t0) / 1000); $('#timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
   renderMedia();
-  if (S.demo) runDemo(); else startLive();
+  if (S.demo) runDemo(); else if (S.self) startSelf(); else startLive();
 }
 
 // ============================================================ live ElevenLabs agent
@@ -127,8 +138,8 @@ async function startLive() {
     await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
     setMode('idle', 'Microphone blocked');
-    toast({ title: 'Microphone needed', body: 'Allow microphone access to talk to Ava. Switching to demo mode.', kind: 'emergency', icon: '🎙️' });
-    return runDemo();
+    toast({ title: 'Microphone needed', body: 'Allow microphone access to talk to Ava. You can type your answers instead.', kind: 'emergency', icon: '🎙️' });
+    return startSelf();
   }
   if (S.config.nurseIntroVideo && lang === 'en') {
     await playIntro();
@@ -136,7 +147,7 @@ async function startLive() {
   }
   let Conversation;
   try { ({ Conversation } = await import('/vendor/elevenlabs-client.js')); }
-  catch (e) { toast({ title: 'Voice SDK failed to load', body: e.message, kind: 'emergency' }); return runDemo(); }
+  catch (e) { toast({ title: 'Voice SDK failed to load', body: e.message, kind: 'emergency' }); return startSelf(); }
 
   const callbacks = {
     clientTools,
@@ -175,8 +186,8 @@ async function startLive() {
     console.warn('Start with overrides failed, retrying without:', e);
     try { S.conv = await Conversation.startSession({ ...(await session()), ...callbacks }); }
     catch (e2) {
-      toast({ title: "Couldn't connect to Ava", body: String(e2.message || e2), kind: 'emergency', icon: '!' });
-      return runDemo();
+      toast({ title: "Couldn't connect to Ava", body: String(e2.message || e2) + ' · Switched to filling the form yourself.', kind: 'emergency', icon: '!', ms: 12000 });
+      return startSelf();
     }
   }
   setMode('listening');
@@ -229,13 +240,13 @@ function renderFields(changed = []) {
   $('#topics').innerHTML = topicHtml;
   const covered = TOPICS.filter(([, keys]) => keys.some(has)).length;
   $('#ring-fg').style.strokeDashoffset = String(125.66 * (1 - covered / TOPICS.length));
-  $('#file-sub').textContent = S.submitted ? 'Sent to your doctor ✓' : covered ? `${covered} of ${TOPICS.length} topics covered` : 'Ava writes these as you talk';
+  $('#file-sub').textContent = S.submitted ? 'Sent to your doctor ✓' : covered ? `${covered} of ${TOPICS.length} topics covered` : (S.self ? 'Updates as you fill in the form' : 'Ava writes these as you talk');
 
   // notes: only filled fields, each animates in once, then just updates
   const list = $('#notes');
   const filled = FIELDS.filter(([k]) => has(k));
   if (!filled.length) {
-    if (!list.querySelector('.notes-empty')) list.innerHTML = '<div class="notes-empty"><div><div class="dots"><span></span><span></span><span></span></div><p style="margin:12px 0 0">Ava\'s notes will appear here<br/>as you talk.</p></div></div>';
+    if (!list.querySelector('.notes-empty')) list.innerHTML = '<div class="notes-empty"><div><div class="dots"><span></span><span></span><span></span></div><p style="margin:12px 0 0">' + (S.self ? 'Your notes will appear here<br/>as you answer.' : 'Ava\'s notes will appear here<br/>as you talk.') + '</p></div></div>';
     return;
   }
   list.querySelector('.notes-empty')?.remove();
@@ -283,6 +294,7 @@ function showEmergency(reason) {
   const el = $('#emergency');
   el.innerHTML = `<b>Please don't wait for your appointment. Call 999 now.</b>${esc(reason)}. If you can, go to your nearest A&E. <a href="tel:999">Call 999</a>`;
   el.classList.remove('hidden');
+  const se = $('#self-emergency'); se.innerHTML = el.innerHTML; se.classList.remove('hidden');
   chime('alert');
   sync();
 }
@@ -294,7 +306,7 @@ async function submitCase(p, by) {
   clearTimeout(syncTimer);
   if (!S.intake.summary) S.intake.summary = composeSummary(S.intake);
   try {
-    S.caseData = await api(`/api/cases/${S.caseId}/submit`, { json: { intake: S.intake, transcript: S.transcript, by } });
+    S.caseData = await api(`/api/cases/${S.caseId}/submit`, { json: { intake: S.intake, transcript: S.transcript, by, ...(S.self ? { source: 'self' } : {}) } });
   } catch (e) { S.submitted = false; return `The case could not be sent (${e.message}). Ask the patient to try again.`; }
   renderFields([]);
   addMessage('tool', `✓ Case ${S.caseId} sent to ${S.doctor?.name || 'the doctor'}`);
@@ -364,7 +376,7 @@ function composeSummary(i) {
     i.aggravating_relieving && `${i.aggravating_relieving}`,
     i.red_flags && `red flags: ${i.red_flags}`,
   ].filter(Boolean);
-  return parts.length ? parts.join('; ') + '. (Auto-summary: intake ended before Ava summarised.)' : '';
+  return parts.length ? parts.join('; ') + (S.self ? '. (Written by the patient using the self-service form.)' : '. (Auto-summary: intake ended before Ava summarised.)') : '';
 }
 
 // ============================================================ camera
@@ -708,4 +720,179 @@ function runDemo() {
     }
     setMode('ended', 'Call ended');
   })();
+}
+
+// ============================================================ self mode: patient fills the notes (speak or type)
+const SELF_HINTS = {
+  chief_complaint: ['What is the main problem?', 'e.g. a sore throat and fever'],
+  onset: ['When did it start?', 'e.g. three days ago, suddenly'],
+  duration: ['How long does it last?', 'e.g. constant, or comes and goes for an hour'],
+  site: ['Where on your body?', 'e.g. right side of my lower tummy'],
+  character: ['What does it feel like?', 'e.g. sharp, burning, throbbing'],
+  severity: ['How bad is it right now?', ''],
+  associated_symptoms: ['Anything else going on?', 'e.g. nausea, tiredness, a rash (separate with commas)'],
+  aggravating_relieving: ['What makes it better or worse?', 'e.g. worse when I move, paracetamol helps a bit'],
+  red_flags: ['Any of these: chest pain, trouble breathing, fainting, heavy bleeding, sudden weakness?', 'Type “none” if not'],
+  medical_history: ['Any ongoing conditions or past operations?', 'e.g. asthma, or none'],
+  medications: ['Medicines you take, including over the counter', 'e.g. ibuprofen 400 mg twice a day, or none'],
+  allergies: ['Any allergies?', 'e.g. penicillin, or none known'],
+  patient_concerns: ['What are you most worried about, or hoping for?', 'e.g. I want to know if I need antibiotics'],
+};
+const RED_FLAGS = [
+  [/chest (pain|tight)/i, 'Chest pain'],
+  [/(can'?t|cannot|struggling to|difficulty|trouble|hard to) breath|short(ness)? of breath|breathless/i, 'Difficulty breathing'],
+  [/faint|pass(ed)? out|collaps|unconscious|black(ed)? out/i, 'Fainting or collapse'],
+  [/seizure|fitting|convuls/i, 'Seizure'],
+  [/face (is )?droop|slurred speech|weak(ness)? (on|down) one side|can'?t move (my )?(arm|leg)|numb(ness)? on one side/i, 'Possible stroke symptoms'],
+  [/(heavy|severe|won'?t stop) bleed|cough(ing)? (up )?blood|vomit(ing)? blood/i, 'Serious bleeding'],
+  [/anaphyla|throat (is )?(swell|closing)|swollen (tongue|lips|throat)/i, 'Possible severe allergic reaction'],
+  [/worst headache|thunderclap/i, 'Sudden severe headache'],
+  [/suicid|kill myself|end my life|overdose/i, 'Risk to life'],
+];
+const NEGATION = /\b(no|not|none|denies|deny|without|never|haven'?t|hasn'?t|don'?t|didn'?t)\b/i;
+const LOCALE = { en: 'en-GB', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', pt: 'pt-PT', pl: 'pl-PL', tr: 'tr-TR', ro: 'ro-RO', ar: 'ar-SA', hi: 'hi-IN', zh: 'zh-CN', ru: 'ru-RU', uk: 'uk-UA' };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const dict = { key: null, rec: null, recorder: null, chunks: [], base: '' };
+
+function startSelf() {
+  S.self = true; S.demo = false;
+  $('#demo-pill').classList.add('hidden');
+  $('#consult').classList.add('self');
+  $('#selfcard').classList.remove('hidden');
+  $('#notes-title').textContent = `Preview for ${S.doctor?.name || 'your doctor'}`;
+  const form = $('#self-form');
+  form.innerHTML = FIELDS.map(([k, label, req]) => {
+    const [q, ph] = SELF_HINTS[k] || [label, ''];
+    if (k === 'severity') return `<div class="sf" data-k="${k}"><label for="sf-${k}">${esc(q)} <span class="hint">0 = none, 10 = worst ever</span></label>
+      <div class="sevrow"><input type="range" id="sf-${k}" min="0" max="10" step="1" value="${S.intake.severity ?? 0}"><output id="sev-out">${S.intake.severity !== undefined ? S.intake.severity + '/10' : 'Not set'}</output></div></div>`;
+    return `<div class="sf" data-k="${k}"><label for="sf-${k}">${esc(q)}${req && ['chief_complaint'].includes(k) ? ' <span class="req">REQUIRED</span>' : ''}</label>
+      <div class="box"><textarea id="sf-${k}" rows="1" placeholder="${esc(ph)}">${esc(S.intake[k] ?? '')}</textarea>
+      <button type="button" class="mic" data-mic="${k}" title="Speak your answer" aria-label="Dictate ${esc(label)}">🎙️</button></div>
+      <div class="interim" id="int-${k}"></div></div>`;
+  }).join('');
+  form.addEventListener('input', (e) => {
+    const k = e.target.closest('.sf')?.dataset.k;
+    if (!k) return;
+    if (k === 'severity') { S.intake.severity = Number(e.target.value); $('#sev-out').textContent = `${e.target.value}/10`; }
+    else { autoGrow(e.target); S.intake[k] = e.target.value.trim(); if (!S.intake[k]) delete S.intake[k]; }
+    selfChanged(k);
+  });
+  form.addEventListener('click', (e) => { const b = e.target.closest('[data-mic]'); if (b) toggleDictation(b.dataset.mic); });
+  form.querySelectorAll('textarea').forEach(autoGrow);
+  const canServer = !!S.config.eleven && !!window.MediaRecorder;
+  if (!SR && !canServer) {
+    form.querySelectorAll('.mic').forEach((b) => b.remove());
+    $('#self-tip').textContent = 'Voice typing isn\'t available in this browser. Try Chrome or Safari, or use your keyboard\'s mic key.';
+  } else $('#self-tip').textContent = SR ? 'Tip: tap 🎙️ and speak. Tap it again to stop.' : 'Tip: tap 🎙️, speak, then tap again to transcribe.';
+  $('#self-photo').onclick = () => openCamera({ body_part: 'affected area', instructions: 'Hold it in good light, about 20 cm from the camera.', capture_type: 'photo' }, true);
+  $('#self-submit').onclick = selfSubmit;
+  addMessage('tool', 'Patient is filling in the notes themselves (voice dictation or typing)');
+  selfProgress();
+  setTimeout(() => $('#sf-chief_complaint')?.focus(), 200);
+}
+
+function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 220) + 'px'; }
+
+function selfChanged(k) {
+  renderFields([k]);
+  selfProgress();
+  checkRedFlags();
+  sync();
+}
+
+function selfProgress() {
+  const n = FIELDS.filter(([k]) => has(k)).length;
+  $('#self-progress').textContent = `${n} / ${FIELDS.length} answered`;
+  $('#self-bar').style.width = `${(100 * n) / FIELDS.length}%`;
+}
+
+function checkRedFlags() {
+  const text = ['chief_complaint', 'character', 'associated_symptoms', 'red_flags', 'patient_concerns'].map((k) => S.intake[k] || '').join('. ');
+  for (const [re, label] of RED_FLAGS) {
+    const hit = text.split(/[.;,\n]|\bbut\b/i).some((clause) => { const m = clause.match(re); return m && !NEGATION.test(clause.slice(0, m.index)); });
+    if (hit && S.emergency !== label) { showEmergency(label); return; }
+  }
+}
+
+async function toggleDictation(k) {
+  if (dict.key === k) return stopDictation();
+  stopDictation();
+  const ta = $(`#sf-${k}`), box = ta.closest('.sf');
+  dict.key = k; dict.base = ta.value ? ta.value.replace(/\s*$/, ' ') : '';
+  box.classList.add('listening');
+  if (SR) {
+    const rec = new SR();
+    rec.lang = LOCALE[S.patient?.language] || 'en-GB';
+    rec.continuous = true; rec.interimResults = true;
+    rec.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) { dict.base += cap(r[0].transcript.trim(), dict.base) + ' '; } else interim += r[0].transcript;
+      }
+      ta.value = dict.base.trimEnd(); autoGrow(ta);
+      $(`#int-${k}`).textContent = interim;
+      setField(k, ta.value);
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast({ title: 'Microphone blocked', body: 'Allow the microphone in your browser to use voice typing, or type instead.', kind: 'emergency', icon: '🎙️' });
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') toast({ title: 'Voice typing stopped', body: e.error, icon: '!' });
+    };
+    rec.onend = () => { if (dict.rec === rec) stopDictation(); };
+    dict.rec = rec;
+    try { rec.start(); } catch { stopDictation(); }
+    return;
+  }
+  // Fallback: record, then transcribe on the server with ElevenLabs Scribe.
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mr = new MediaRecorder(stream);
+    dict.chunks = [];
+    mr.ondataavailable = (e) => e.data.size && dict.chunks.push(e.data);
+    mr.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(dict.chunks, { type: mr.mimeType || 'audio/webm' });
+      $(`#int-${k}`).textContent = 'Transcribing…';
+      try {
+        const r = await fetch(`/api/stt?lang=${encodeURIComponent(S.patient?.language || 'en')}`, { method: 'POST', headers: { 'Content-Type': blob.type }, body: blob });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || r.status);
+        if (j.text) { ta.value = (ta.value ? ta.value.replace(/\s*$/, ' ') : '') + j.text; autoGrow(ta); setField(k, ta.value); }
+        $(`#int-${k}`).textContent = '';
+      } catch (err) { $(`#int-${k}`).textContent = ''; toast({ title: 'Could not transcribe', body: String(err.message || err), kind: 'emergency', icon: '!' }); }
+    };
+    dict.recorder = mr; mr.start();
+  } catch { stopDictation(); toast({ title: 'Microphone blocked', body: 'Allow the microphone to use voice typing, or type instead.', kind: 'emergency', icon: '🎙️' }); }
+}
+
+function cap(t, before) { return !before.trim() || /[.!?]\s*$/.test(before) ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+
+function setField(k, v) {
+  v = v.trim();
+  if (v) S.intake[k] = v; else delete S.intake[k];
+  selfChanged(k);
+}
+
+function stopDictation() {
+  if (!dict.key) return;
+  const k = dict.key; dict.key = null;
+  document.querySelector(`.sf[data-k="${k}"]`)?.classList.remove('listening');
+  const intEl = $(`#int-${k}`); if (intEl && intEl.textContent !== 'Transcribing…') intEl.textContent = '';
+  const rec = dict.rec; dict.rec = null; try { rec?.stop(); } catch {}
+  const mr = dict.recorder; dict.recorder = null; if (mr && mr.state !== 'inactive') mr.stop();
+}
+
+async function selfSubmit() {
+  stopDictation();
+  if (!has('chief_complaint')) {
+    toast({ title: 'Tell us the main problem first', body: 'Fill in “What is the main problem?” so your doctor knows why you\'re coming in.', icon: '✎' });
+    $('#sf-chief_complaint').focus();
+    return;
+  }
+  const btn = $('#self-submit');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  const msg = await submitCase({}, 'patient');
+  if (!S.submitted) { btn.disabled = false; btn.textContent = 'Send to my doctor →'; toast({ title: 'Not sent', body: msg, kind: 'emergency', icon: '!' }); return; }
+  S.ended = true;
+  showResult();
 }
