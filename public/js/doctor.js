@@ -139,7 +139,7 @@ function renderDetail(fresh = false) {
 
   patch($('#d-head'), `<div class="d-head">
     <div class="pav">${esc(p.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</div>
-    <div><h1 class="name-link" data-profile="${esc(pidOf(c))}" title="Open patient profile">${esc(p.name)}</h1><div class="meta"><a href="#" data-profile="${esc(pidOf(c))}">Patient profile →</a> · ${esc(p.age)} · ${esc(p.sex)}${p.languageName && p.language !== 'en' ? ` · speaks ${esc(p.languageName)}` : ''} · ${p.appointment ? `Appointment ${esc(p.appointment.toLowerCase())}` : 'No appointment set'}</div></div>
+    <div><h1 class="name-link" data-profile="${esc(pidOf(c))}" title="Open patient profile">${esc(p.name)}</h1><div class="meta"><a href="#" data-profile="${esc(pidOf(c))}">Patient profile →</a> · ${esc(p.age)} · ${esc(p.sex)}${p.languageName && p.language !== 'en' ? ` · speaks ${esc(p.languageName)}` : ''} · ${p.appointment ? `Appointment ${esc(p.appointment.toLowerCase())}` : 'No appointment set'}${c.contact?.phone ? ` · <a href="tel:${esc(c.contact.phone.replace(/[^\d+]/g, ''))}" title="Call the patient">📞 ${esc(c.contact.phone)}</a>` : ' · <span class="dim">no phone yet</span>'}${c.contact?.email ? ` · <a href="mailto:${esc(c.contact.email)}">✉️ ${esc(c.contact.email)}</a>` : ''}</div></div>
     <div class="spacer"></div>
     ${live ? '<span class="pill live"><span class="dot"></span>Talking to Ava</span>' : c.status === 'replied' ? '<span class="pill ok"><span class="dot"></span>Message sent</span>' : u ? `<span class="urg-badge urg-${u}">${URGENCY[u].label}</span>` : ''}
   </div>`);

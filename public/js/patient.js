@@ -80,6 +80,10 @@ async function init() {
   else if (S.demo) { $('#f-name').value = 'Sarah Ahmed'; $('#f-age').value = 29; }
   $('#checkin-form').addEventListener('submit', (e) => { e.preventDefault(); start(); });
   $('#ava-face').innerHTML = S.config.nursePhoto ? `<img src="${S.config.nursePhoto}" alt="Ava">` : avatarSvg('Ava', 160);
+  // Logo goes home; don't silently drop a consultation that hasn't been sent yet.
+  document.querySelector('a.brand')?.addEventListener('click', (e) => {
+    if (S.caseId && !S.submitted && !S.ended && !confirm("Leave this page? Your notes haven't been sent to your doctor yet.")) e.preventDefault();
+  });
   $('#mute-btn').onclick = toggleMute;
   $('#end-btn').onclick = endConsultation;
   $('#photo-btn').onclick = () => openCamera({ body_part: 'affected area', instructions: 'Hold it in good light, about 20 cm from the camera.', capture_type: 'photo' }, true);
@@ -500,6 +504,7 @@ function showResult() {
   $('#consult').classList.add('hidden');
   $('#result').classList.remove('hidden');
   renderResult();
+  if (!S.contact?.phone) setTimeout(() => askContact(), 600);
 }
 
 function onCaseEvent(c) {
@@ -516,6 +521,7 @@ function onCaseEvent(c) {
   if (!$('#result').classList.contains('hidden')) renderResult();
 }
 
+document.addEventListener('click', (e) => { if (e.target.closest('[data-edit-contact]')) { e.preventDefault(); askContact(true); } });
 function renderResult() {
   const c = S.caseData || {};
   const t = c.triage || {};
@@ -566,7 +572,9 @@ function renderResult() {
     <div class="done-hero fade-up">
       <svg class="check" viewBox="0 0 72 72"><circle cx="36" cy="36" r="36"/><path d="M22 37 l10 10 l19 -21"/></svg>
       <h1>You're all set, ${esc(firstName(S.patient?.name))}.</h1>
-      <p>${esc(doc.name)} has your notes for your appointment ${esc(appt)}.</p>
+      <p>Your notes have been sent to ${esc(doc.name)} for your appointment ${esc(appt)}.</p>
+      ${S.contact?.phone ? `<div class="sent-note"><span style="font-size:20px">📞</span><span><b>${esc(docShort)} will contact you on ${esc(S.contact.phone)}</b>${S.contact.email ? ` or ${esc(S.contact.email)}` : ''} if they need anything before then.</span><a href="#" data-edit-contact>Change</a></div>`
+        : `<div class="sent-note"><span style="font-size:20px">📞</span><span><b>Add your phone number</b> so ${esc(docShort)} can contact you.</span><a href="#" data-edit-contact>Add number</a></div>`}
     </div>
     <div class="card stepper fade-up" style="--d:1"><div class="bar" style="width:${Math.max(0, (doneCount - 1) / 3) * 75}%"></div>
       ${steps.map((st, k) => `<div class="st ${st.done ? 'done' : ''} ${st.active && !st.done ? 'active' : ''}"><div class="b">${st.done ? '✓' : st.active ? '<span class="spinner"></span>' : k + 1}</div><b>${st.title}</b><span>${esc(st.sub)}</span></div>`).join('')}
@@ -789,9 +797,10 @@ function startSelf() {
   $('#self-photo').onclick = () => openCamera({ body_part: 'affected area', instructions: 'Hold it in good light, about 20 cm from the camera.', capture_type: 'photo' }, true);
   $('#self-submit').onclick = selfSubmit;
   $('#speak-all').onclick = openNarrative;
+  initGuide();
   addMessage('tool', 'Patient is filling in the notes themselves (voice dictation or typing)');
   selfProgress();
-  setTimeout(() => $('#sf-chief_complaint')?.focus(), 200);
+  if (!SR && !(S.config.eleven && window.MediaRecorder)) setTimeout(() => $('#sf-chief_complaint')?.focus(), 200);
 }
 
 function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 220) + 'px'; }
@@ -818,6 +827,7 @@ function checkRedFlags() {
 }
 
 async function toggleDictation(k) {
+  if (G.on) pauseGuide('Paused while you dictate. Press resume to carry on with Ava.', false);
   if (dict.key === k) return stopDictation();
   stopDictation();
   const ta = $(`#sf-${k}`), box = ta.closest('.sf');
@@ -892,6 +902,7 @@ async function selfSubmit() {
     $('#sf-chief_complaint').focus();
     return;
   }
+  if (!S.contact?.phone) { const ok = await askContact(); if (!ok) return; }
   const btn = $('#self-submit');
   btn.disabled = true; btn.textContent = 'Sending…';
   const msg = await submitCase({}, 'patient');
@@ -903,6 +914,7 @@ async function selfSubmit() {
 // ---- "Say it all in one go": one long answer (e.g. Wispr Flow dictation) sorted into the fields
 function openNarrative() {
   stopDictation();
+  if (G.on) pauseGuide('Paused. Press resume to carry on with Ava.', false);
   const m = $('#narr'), ta = $('#narr-text');
   $('#narr-qs').innerHTML = ['What is wrong', 'When it started', 'Where', 'What it feels like', 'How bad (0–10)', 'Better / worse', 'Other symptoms', 'Warning signs', 'Conditions', 'Medicines', 'Allergies', 'Your worry'].map((q) => `<span>${q}</span>`).join('');
   if (!ta.value && S.narrative) ta.value = S.narrative;
@@ -937,4 +949,339 @@ function openNarrative() {
     const firstEmpty = FIELDS.find(([k]) => !has(k));
     if (firstEmpty) $(`#sf-${firstEmpty[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+}
+
+// ============================================================ guided voice questions
+// Ava (ElevenLabs voice) asks every question in turn; the patient answers out loud.
+// No answer twice, "type", or no working mic → that question switches to typing.
+const ASK = {
+  chief_complaint: (n) => `${n ? n + ', w' : 'W'}hat's the main problem you'd like the doctor to know about?`,
+  onset: () => 'When did it start?',
+  duration: () => 'How long does it last? Is it there all the time, or does it come and go?',
+  site: () => 'Where on your body is it?',
+  character: () => 'What does it feel like? For example sharp, dull, burning or throbbing.',
+  severity: () => 'On a scale of zero to ten, where ten is the worst you can imagine, how bad is it right now?',
+  associated_symptoms: () => 'Have you noticed any other symptoms?',
+  aggravating_relieving: () => 'Does anything make it better or worse?',
+  red_flags: () => 'Have you had any chest pain, trouble breathing, fainting, heavy bleeding, or sudden weakness?',
+  medical_history: () => 'Do you have any ongoing medical conditions, or have you had any operations?',
+  medications: () => 'Are you taking any medicines at the moment, including anything from the pharmacy?',
+  allergies: () => 'Do you have any allergies?',
+  patient_concerns: () => 'Last one. What are you most worried about, or hoping the doctor can do for you?',
+};
+const NONE_FOR = { red_flags: 'None', allergies: 'None known', medications: 'None', medical_history: 'None', associated_symptoms: 'None', aggravating_relieving: 'Nothing noticed' };
+const WORDNUM = { zero: 0, nought: 0, none: 0, one: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const G = { on: false, idx: 0, token: 0, tries: 0, audio: null, rec: null, mr: null, ttsCache: new Map(), canListen: false, voice: 'browser' };
+
+function initGuide() {
+  G.canListen = !!SR || (!!S.config.eleven && !!window.MediaRecorder && !!window.AudioContext);
+  G.voice = S.config.eleven ? 'eleven' : 'speechSynthesis' in window ? 'browser' : 'none';
+  if (!G.canListen || G.voice === 'none') {
+    $('#self-tip').textContent = 'Voice questions need Chrome or Safari here. You can type your answers.';
+    return;
+  }
+  $('#guide').classList.remove('hidden');
+  $('#g-toggle').onclick = () => (G.on ? pauseGuide('Paused. Press resume when you\'re ready.') : runGuide());
+  $('#g-repeat').onclick = () => { if (G.on) askAgain(); };
+  $('#g-skip').onclick = () => { if (G.on) nextQuestion(true); };
+  $('#g-type').onclick = () => { if (G.on) switchToTyping(G.idx, 'Type your answer below, then press resume for the next question.'); };
+  // typing anywhere in the form pauses Ava so she doesn't talk over you
+  $('#self-form').addEventListener('keydown', (e) => { if (G.on && e.key.length === 1) pauseGuide('Paused while you type. Press resume to carry on with voice.', false); });
+  // try to start straight away; browsers may block sound until the first tap
+  setTimeout(() => runGuide(true), 400);
+}
+
+function setPhase(p) { $('#guide').dataset.phase = p; }
+function setGuideText(step, q, heard = '') { if (step !== null) $('#g-step').textContent = step; if (q !== null) $('#g-q').textContent = q; $('#g-heard').textContent = heard; }
+function markCurrent(k, cls = 'current') {
+  document.querySelectorAll('.sf.current, .sf.typehere').forEach((el) => el.classList.remove('current', 'typehere'));
+  const el = k && document.querySelector(`.sf[data-k="${k}"]`);
+  if (el) { el.classList.add(cls); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+
+async function runGuide(auto = false) {
+  const t = ++G.token;
+  G.on = true;
+  $('#g-toggle').textContent = '⏸ Pause';
+  if (!G.started) {
+    G.started = true;
+    const ok = await gSpeak(`Hi ${firstName(S.patient?.name) || 'there'}, I'm Ava. I'll ask you a few quick questions for your doctor. Just answer out loud after each one, or say skip if you're not sure.`, t, 'Hello');
+    if (ok === 'blocked') { G.started = false; G.on = false; setPhase('idle'); $('#g-toggle').textContent = '▶ Start'; setGuideText('Ava will ask you each question', 'Press start and answer out loud. Say “skip” if you don’t know.'); return; }
+    if (t !== G.token) return;
+  }
+  // resume from the first unanswered question at or after the current one
+  let i = G.idx;
+  while (i < FIELDS.length && has(FIELDS[i][0])) i++;
+  if (i >= FIELDS.length) i = FIELDS.findIndex(([k]) => !has(k));
+  if (i < 0 || i >= FIELDS.length) return finishGuide(t);
+  G.idx = i; G.tries = 0;
+  ask(t);
+}
+
+async function ask(t) {
+  const [k, label] = FIELDS[G.idx];
+  const q = ASK[k]?.(G.idx === 0 ? firstName(S.patient?.name) : '') || label;
+  markCurrent(k);
+  setGuideText(`Question ${G.idx + 1} of ${FIELDS.length}`, q);
+  prefetch(G.idx + 1);
+  const ok = await gSpeak(G.tries ? `Sorry, I didn't catch that. ${q}` : q, t);
+  if (t !== G.token || ok === 'blocked') return;
+  const heard = await gListen(t, k);
+  if (t !== G.token) return;
+  handleAnswer(t, k, heard);
+}
+
+function askAgain() { const t = ++G.token; stopAudio(); stopListening(); G.tries = 0; ask(t); }
+
+async function handleAnswer(t, k, heard) {
+  const text = (heard || '').trim();
+  const low = text.toLowerCase().replace(/[.!?,]/g, '').trim();
+  if (!text) {
+    if (++G.tries < 2) return ask(t);
+    return switchToTyping(G.idx, "No problem, you can type that one instead.");
+  }
+  if (/^(repeat|say (that|it) again|pardon|sorry|what|can you repeat( that)?|come again)$/.test(low)) { G.tries = 0; return ask(t); }
+  if (/^(go back|back|previous( question)?)$/.test(low)) { G.idx = Math.max(0, G.idx - 1); delete S.intake[FIELDS[G.idx][0]]; G.tries = 0; return ask(t); }
+  if (/^(stop|pause|wait|hold on)$/.test(low)) return pauseGuide('Paused. Press resume when you\'re ready.');
+  if (/\b(i'?ll|let me|i want to|i'?d rather) type\b|^type( it)?$/.test(low)) return switchToTyping(G.idx, 'Sure, type it below.');
+  if (/^(skip|pass|next|skip it|i don'?t know|don'?t know|not sure|no idea|i'?m not sure|dunno)$/.test(low)) return nextQuestion(true);
+
+  let val = text;
+  if (k === 'severity') {
+    const m = low.match(/\b(10|[0-9]|zero|nought|none|one|two|three|four|five|six|seven|eight|nine|ten|to|too|for)\b/);
+    if (!m) { if (++G.tries < 2) { await gSpeak('Just a number from zero to ten, please.', t); if (t === G.token) { const h = await gListen(t, k); if (t === G.token) handleAnswer(t, k, h); } return; } return switchToTyping(G.idx, 'You can set it with the slider instead.'); }
+    val = WORDNUM[m[1]] ?? Number(m[1]);
+  } else if (NONE_FOR[k] && /^(no|nope|none|nothing|not really|no i (haven'?t|don'?t)|i don'?t|i haven'?t|no none|nothing at all|none at all|no nothing|not that i know of)$/.test(low)) {
+    val = NONE_FOR[k];
+  } else {
+    val = text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  fillField(k, val);
+  setPhase('thinking');
+  setGuideText(null, null, `“${text}”`);
+  await new Promise((r) => setTimeout(r, 650));
+  if (t !== G.token) return;
+  nextQuestion(false);
+}
+
+function fillField(k, val) {
+  const el = $(`#sf-${k}`);
+  if (k === 'severity') { S.intake.severity = Number(val); el.value = val; $('#sev-out').textContent = `${val}/10`; }
+  else { const prev = S.intake[k]; S.intake[k] = prev && G.appending === k ? `${prev}. ${val}` : String(val); el.value = S.intake[k]; autoGrow(el); }
+  const box = el.closest('.sf'); box.classList.remove('filled'); void box.offsetWidth; box.classList.add('filled');
+  addMessage('agent', ASK[k]?.('') || k); addMessage('user', String(val));
+  selfChanged(k);
+}
+
+function nextQuestion(skipped) {
+  const t = ++G.token;
+  stopAudio(); stopListening();
+  G.idx++; G.tries = 0;
+  while (G.idx < FIELDS.length && has(FIELDS[G.idx][0])) G.idx++;
+  if (G.idx >= FIELDS.length) return finishGuide(t);
+  ask(t);
+}
+
+async function finishGuide(t) {
+  markCurrent(null);
+  G.on = false; G.idx = 0;
+  setGuideText('All done', 'Check your answers below, change anything you like, then press “Send to my doctor”.');
+  $('#g-toggle').textContent = '↻ Ask again';
+  const missing = FIELDS.filter(([k]) => !has(k)).length;
+  await gSpeak(missing ? `Thank you. That's everything I need. You skipped ${missing === 1 ? 'one question' : missing + ' questions'}, so you can type ${missing === 1 ? 'it' : 'them'} in if you like. Then press send, and pop in your phone number so the doctor can contact you.` : 'Thank you, that\'s everything. Have a quick look at your answers, then press send and leave your phone number so the doctor can contact you.', t);
+  setPhase('done');
+  $('#self-submit').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#self-submit').classList.add('pulse-once');
+}
+
+function pauseGuide(msg, say = true) {
+  G.token++; G.on = false;
+  stopAudio(); stopListening();
+  setPhase('idle');
+  $('#g-toggle').textContent = '▶ Resume';
+  setGuideText(G.started ? `Paused at question ${G.idx + 1} of ${FIELDS.length}` : null, msg);
+  if (!say) markCurrent(null);
+}
+
+function switchToTyping(i, msg) {
+  const k = FIELDS[i][0];
+  G.token++; G.on = false;
+  stopAudio(); stopListening();
+  setPhase('idle');
+  $('#g-toggle').textContent = '▶ Resume voice';
+  setGuideText(`Question ${i + 1} of ${FIELDS.length} · typing`, msg);
+  markCurrent(k, 'typehere');
+  if (G.voice !== 'none') gSpeak(msg, G.token).then(() => { if (!G.on) setPhase('idle'); });
+  const el = $(`#sf-${k}`);
+  setTimeout(() => el?.focus(), 300);
+  G.idx = i + 1; // resume carries on after this one
+}
+
+// ---------- speaking (ElevenLabs voice, browser voice as fallback)
+async function ttsUrl(text) {
+  if (G.ttsCache.has(text)) return G.ttsCache.get(text);
+  const p = fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then((b) => URL.createObjectURL(b));
+  G.ttsCache.set(text, p);
+  p.catch(() => G.ttsCache.delete(text));
+  return p;
+}
+function prefetch(i) { if (G.voice !== 'eleven' || i >= FIELDS.length) return; const [k] = FIELDS[i]; ttsUrl(ASK[k]?.('') || k).catch(() => {}); }
+
+async function gSpeak(text, t, step) {
+  if (t !== G.token) return 'cancelled';
+  setPhase('speaking');
+  if (step) setGuideText(step, text);
+  if (G.voice === 'eleven') {
+    try {
+      const url = await ttsUrl(text);
+      if (t !== G.token) return 'cancelled';
+      const a = new Audio(url);
+      G.audio = a;
+      const r = await new Promise((resolve) => {
+        a.onended = () => resolve('ok'); a.onerror = () => resolve('error');
+        a.play().catch((e) => resolve(e?.name === 'NotAllowedError' ? 'blocked' : 'error'));
+      });
+      G.audio = null;
+      if (r !== 'error') return r;
+    } catch { /* fall through to the browser voice */ }
+    if (G.voice === 'eleven') { G.voice = 'speechSynthesis' in window ? 'browser' : 'none'; console.warn('ElevenLabs TTS failed; using the browser voice.'); }
+  }
+  if (G.voice === 'browser') {
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-GB'; u.rate = 1.02;
+      const v = speechSynthesis.getVoices().find((x) => /en-GB/i.test(x.lang) && /female|serena|kate|libby|sonia|martha/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /en-GB/i.test(x.lang));
+      if (v) u.voice = v;
+      let started = false;
+      u.onstart = () => { started = true; };
+      u.onend = () => resolve('ok'); u.onerror = (e) => resolve(e.error === 'not-allowed' ? 'blocked' : 'ok');
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+      setTimeout(() => { if (!started && !speechSynthesis.speaking) resolve('blocked'); }, 2500);
+    });
+  }
+  return 'ok';
+}
+function stopAudio() { try { G.audio?.pause(); } catch {} G.audio = null; try { speechSynthesis.cancel(); } catch {} }
+
+// ---------- listening (Web Speech API, or record + ElevenLabs Scribe)
+function gListen(t, k) {
+  setPhase('listening');
+  return SR ? listenSR(t) : listenRecord(t);
+}
+
+function listenSR(t) {
+  return new Promise((resolve) => {
+    const rec = new SR();
+    rec.lang = LOCALE[S.patient?.language] || 'en-GB';
+    rec.continuous = true; rec.interimResults = true;
+    let finalText = '', interim = '', done = false, silence = null;
+    const finish = () => { if (done) return; done = true; clearTimeout(silence); clearTimeout(noSpeech); try { rec.stop(); } catch {} G.rec = null; resolve((finalText + ' ' + interim).trim()); };
+    const noSpeech = setTimeout(finish, 9000);
+    rec.onresult = (e) => {
+      clearTimeout(noSpeech);
+      interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) finalText += ' ' + r[0].transcript; else interim += r[0].transcript; }
+      $('#g-heard').textContent = (finalText + ' ' + interim).trim();
+      clearTimeout(silence); silence = setTimeout(finish, 1700);
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        done = true; clearTimeout(noSpeech); G.rec = null;
+        toast({ title: 'Microphone not available', body: 'Allow the microphone to answer by voice. You can type your answers instead.', kind: 'emergency', icon: '🎙️', ms: 9000 });
+        G.canListen = false;
+        switchToTyping(G.idx, 'I can\'t hear you, so please type your answers below.');
+        $('#guide').classList.add('hidden');
+        resolve(null);
+      }
+    };
+    rec.onend = () => { if (!done && t === G.token) { try { rec.start(); } catch { finish(); } } else finish(); };
+    G.rec = { stop: () => { done = true; clearTimeout(silence); clearTimeout(noSpeech); try { rec.abort(); } catch {} } };
+    try { rec.start(); } catch { finish(); }
+  });
+}
+
+async function listenRecord(t) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch {
+    G.canListen = false;
+    toast({ title: 'Microphone not available', body: 'You can type your answers instead.', kind: 'emergency', icon: '🎙️' });
+    switchToTyping(G.idx, 'I can\'t hear you, so please type your answers below.');
+    return null;
+  }
+  return new Promise((resolve) => {
+    const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+    an.fftSize = 1024; src.connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    const mr = new MediaRecorder(stream); const chunks = [];
+    mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    let spoke = false, lastLoud = Date.now(); const t0 = Date.now();
+    let stopped = false;
+    const end = (send) => {
+      if (stopped) return; stopped = true;
+      clearInterval(iv);
+      mr.onstop = async () => {
+        stream.getTracks().forEach((x) => x.stop()); ctx.close();
+        if (!send || !spoke) return resolve('');
+        $('#g-heard').textContent = 'Transcribing…';
+        try {
+          const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+          const r = await fetch(`/api/stt?lang=${encodeURIComponent(S.patient?.language || 'en')}`, { method: 'POST', headers: { 'Content-Type': blob.type }, body: blob });
+          const j = await r.json(); resolve(r.ok ? j.text || '' : '');
+        } catch { resolve(''); }
+      };
+      try { mr.stop(); } catch { resolve(''); }
+    };
+    G.mr = { stop: () => end(false) };
+    const iv = setInterval(() => {
+      if (t !== G.token) return end(false);
+      an.getByteTimeDomainData(buf);
+      let sum = 0; for (const v of buf) sum += (v - 128) ** 2;
+      const rms = Math.sqrt(sum / buf.length);
+      if (rms > 6) { spoke = true; lastLoud = Date.now(); $('#g-heard').textContent = '…'; }
+      const now = Date.now();
+      if (!spoke && now - t0 > 8000) end(false);
+      else if (spoke && now - lastLoud > 1500) end(true);
+      else if (now - t0 > 25000) end(true);
+    }, 100);
+    mr.start();
+  });
+}
+function stopListening() { try { G.rec?.stop(); } catch {} G.rec = null; try { G.mr?.stop(); } catch {} G.mr = null; setPhase(G.on ? 'speaking' : 'idle'); }
+
+// ============================================================ contact details (asked at the end)
+function askContact(editing = false) {
+  return new Promise((resolve) => {
+    const m = $('#contact'), ph = $('#ct-phone'), em = $('#ct-email');
+    const saved = JSON.parse(localStorage.getItem('fl_patient') || 'null') || {};
+    ph.value = S.contact?.phone || saved.phone || (S.demo ? '07700 900123' : '');
+    em.value = S.contact?.email || saved.email || '';
+    const after = S.submitted;
+    $('#ct-sub').textContent = after
+      ? `${S.doctor?.name || 'Your doctor'} has your notes. Leave a phone number so they can contact you if they need to before your appointment.`
+      : 'Last step. Leave a phone number so your doctor can contact you about these notes.';
+    $('#ct-go').textContent = after || editing ? 'Save my number' : 'Send to my doctor →';
+    $('#ct-err').textContent = '';
+    m.classList.remove('hidden');
+    setTimeout(() => ph.focus(), 80);
+    const close = (v) => { m.classList.add('hidden'); m.onclick = null; $('#ct-form').onsubmit = null; resolve(v); };
+    m.onclick = (e) => { if (e.target === m && (after || editing)) close(false); };
+    $('#ct-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const phone = ph.value.trim(), email = em.value.trim();
+      const digits = phone.replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 13) { $('#ct-err').textContent = 'Please enter a full phone number, e.g. 07700 900123.'; ph.focus(); return; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#ct-err').textContent = 'That email doesn\'t look right. You can leave it blank.'; em.focus(); return; }
+      S.contact = { phone, email };
+      localStorage.setItem('fl_patient', JSON.stringify({ ...saved, ...(S.patient || {}), phone, email }));
+      try { if (S.caseId) await api(`/api/cases/${S.caseId}`, { method: 'PATCH', json: { contact: S.contact } }); } catch {}
+      if (after || editing) {
+        toast({ title: 'Number saved', body: `${S.doctor?.name || 'Your doctor'} will contact you on ${phone}.`, icon: '📞' });
+        const r = $('#result'); r._built = false; renderResult();
+      }
+      close(true);
+    };
+  });
 }

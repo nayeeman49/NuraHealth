@@ -184,6 +184,19 @@ route('PATCH', '/api/cases/:id', async (req, res, { id }) => {
     broadcast('notify', { kind: 'emergency', caseId: c.id, title: `Emergency flagged: ${c.patient.name}`, body: c.emergencyFlag.reason });
     logEvent(c, 'alert', `Red flag raised by Ava: ${c.emergencyFlag.reason}`);
   }
+  if (b.contact && typeof b.contact === 'object') {
+    const phone = String(b.contact.phone || '').replace(/[^\d+ ()-]/g, '').trim().slice(0, 25);
+    const email = String(b.contact.email || '').trim().slice(0, 120);
+    if (phone) {
+      const had = !!c.contact?.phone;
+      c.contact = { phone, email, at: new Date().toISOString() };
+      c.patient.phone = phone; if (email) c.patient.email = email;
+      const id = pid(c); const cur = db.patients[id] || {};
+      cur.phone = phone; if (email) cur.email = email; cur.updatedAt = new Date().toISOString(); db.patients[id] = cur;
+      logEvent(c, 'contact', `${had ? 'Contact details updated' : 'Patient left contact details'}: ${phone}${email ? ' · ' + email : ''}`);
+      broadcast('patient', { id });
+    }
+  }
   if (typeof b.clinicianNotes === 'string') {
     const text = b.clinicianNotes.trim().slice(0, 10000);
     const first = !c.clinicianNotes?.text;
@@ -448,6 +461,25 @@ route('POST', '/api/doctor/voice', async (req, res) => {
   try {
     db.doctor.voiceId = await eleven.cloneVoice(`${doctorProfile().name} (FirstLook twin)`, buf, mime, `sample.${ext}`);
     save(); send(res, 200, doctorProfile());
+  } catch (e) { send(res, 502, { error: e.message }); }
+});
+
+// Ava's voice for the guided questions on the self-service form (cached: the same questions repeat).
+const ttsCache = new Map();
+route('POST', '/api/tts', async (req, res) => {
+  const c = cfg();
+  if (!c.elevenKey) return send(res, 501, { error: 'Set ELEVENLABS_API_KEY for Ava\'s voice.' });
+  const { text } = await readJson(req);
+  const t = String(text || '').trim().slice(0, 600);
+  if (!t) return send(res, 400, { error: 'No text.' });
+  try {
+    let buf = ttsCache.get(t);
+    if (!buf) {
+      buf = await eleven.tts(t, c.nurseVoiceId, c.nurseTtsModel);
+      if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
+      ttsCache.set(t, buf);
+    }
+    send(res, 200, buf, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=3600' });
   } catch (e) { send(res, 502, { error: e.message }); }
 });
 
