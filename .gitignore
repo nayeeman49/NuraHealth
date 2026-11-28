@@ -1,0 +1,5 @@
+.env
+data/
+public/media/*
+!public/media/.gitkeep
+node_modules/

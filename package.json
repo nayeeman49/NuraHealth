@@ -1,0 +1,18 @@
+{
+  "name": "firstlook",
+  "version": "1.0.0",
+  "description": "Voice-first virtual triage: ElevenLabs nurse agent, Parallel-grounded triage, VEED video replies from your doctor.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "setup-agent": "node scripts/setup-agent.js",
+    "check": "node scripts/check.js",
+    "make-intro": "node scripts/make-intro.js",
+    "reset": "node -e \"fetch('http://localhost:'+(process.env.PORT||3000)+'/api/reset',{method:'POST'}).then(r=>r.json()).then(console.log)\"",
+    "test-veed": "node scripts/test-veed.js"
+  }
+}
