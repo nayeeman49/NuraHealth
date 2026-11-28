@@ -13,6 +13,8 @@
     "check": "node scripts/check.js",
     "make-intro": "node scripts/make-intro.js",
     "reset": "node -e \"fetch('http://localhost:'+(process.env.PORT||3000)+'/api/reset',{method:'POST'}).then(r=>r.json()).then(console.log)\"",
-    "test-veed": "node scripts/test-veed.js"
+    "test-veed": "node scripts/test-veed.js",
+    "update": "update.cmd",
+    "push": "push.cmd"
   }
 }

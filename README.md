@@ -52,6 +52,12 @@ Open **http://localhost:3000/doctor** and **http://localhost:3000/patient** side
 
 Safety net: if the wifi dies, add `?demo=1` to the patient URL for the scripted run. `npm run reset` clears cases between rehearsals.
 
+## Updating (Windows)
+
+- `npm run update`: applies the newest `firstlook*.zip` in your Downloads folder over this project. It never touches `.env` (your keys), `data\` (patients) or `public\media`.
+- `npm run push`: commits and pushes to GitHub. `.env`, `data/` and media are excluded by `.gitignore`.
+- If the code comes from GitHub instead: `git pull`, then restart.
+
 ## How it works
 
 ```

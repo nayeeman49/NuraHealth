@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>FirstLook · Before your appointment</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%230f9b8e'/><circle cx='50' cy='50' r='18' fill='white'/></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+<style>
+  /* ---------- check-in ---------- */
+  .checkin { min-height: calc(100vh - 64px); display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; max-width: 1160px; margin: 0 auto; padding: 36px 28px 48px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); border: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--accent-strong); }
+  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  .hero h1 { font-size: clamp(40px, 5.2vw, 66px); line-height: 1.02; letter-spacing: -0.05em; font-weight: 800; margin: 20px 0 0; }
+  .hero h1 em { font-style: normal; background: linear-gradient(100deg, var(--accent) 10%, var(--accent-2) 90%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { font-size: 18px; color: var(--muted); max-width: 520px; margin: 20px 0 30px; }
+  .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 580px; }
+  .step3 { padding: 16px; border-radius: 18px; background: rgba(255,255,255,.7); border: 1px solid var(--line); transition: transform .25s var(--ease), box-shadow .25s; }
+  .step3:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+  .step3 .ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; background: var(--accent-soft); margin-bottom: 10px; }
+  .step3:nth-child(2) .ic { background: var(--accent-2-soft); } .step3:nth-child(3) .ic { background: #fff1e6; }
+  .step3 b { display: block; font-size: 14.5px; } .step3 span { font-size: 13px; color: var(--muted); line-height: 1.4; display: block; margin-top: 2px; }
+  .powered { margin-top: 26px; font-size: 12.5px; color: var(--dim); display: flex; gap: 16px; flex-wrap: wrap; }
+  .powered b { color: var(--muted); }
+  .checkin-card { padding: 30px; border-radius: 28px; box-shadow: var(--shadow-lg); border: 0; }
+  .checkin-card h2 { font-size: 24px; }
+  .checkin-card form { display: grid; gap: 15px; margin-top: 20px; }
+  .appt-note { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .consent { font-size: 12px; color: var(--dim); line-height: 1.5; text-align: center; }
+
+  /* cinematic left panel (matches the front page) */
+  .checkin { grid-template-columns: 1.12fr 1fr; gap: 24px; max-width: 1320px; padding: 20px 28px 28px; align-items: stretch; }
+  .checkin .hero { position: relative; overflow: hidden; border-radius: 32px; padding: 52px 48px; color: #fff; display: flex; flex-direction: column; justify-content: center; background: radial-gradient(900px 600px at 10% 0%, rgba(15,155,142,.55), transparent 60%), radial-gradient(800px 600px at 100% 100%, rgba(109,106,254,.55), transparent 60%), linear-gradient(160deg, #0a1220, #0d1426 50%, #120f2a); box-shadow: var(--shadow-lg); }
+  .checkin .hero > * { position: relative; z-index: 2; }
+  .checkin .hero .beam { position: absolute; z-index: 1; width: 50%; height: 180%; top: -40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent); filter: blur(28px); transform: rotate(18deg); animation: sweep 13s ease-in-out infinite; }
+  @keyframes sweep { 0% { left: -60%; } 100% { left: 120%; } }
+  .checkin .hero video.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  .checkin .hero.has-video::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(5,8,14,.75), rgba(5,8,14,.25)); }
+  .checkin .eyebrow { align-self: flex-start; background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); color: rgba(255,255,255,.9); box-shadow: none; backdrop-filter: blur(8px); }
+  .checkin .eyebrow i { background: #5ee6cf; }
+  .checkin .hero h1 { font-weight: 500; letter-spacing: -0.045em; }
+  .checkin .hero h1 em { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; background: linear-gradient(100deg, #7ef0dc, #b8b6ff 80%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .06em; }
+  .checkin .hero p.lead { color: rgba(255,255,255,.72); }
+  .checkin .step3 { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.13); backdrop-filter: blur(10px); }
+  .checkin .step3:hover { background: rgba(255,255,255,.11); box-shadow: none; }
+  .checkin .step3 .ic { background: rgba(255,255,255,.12) !important; }
+  .checkin .step3 span { color: rgba(255,255,255,.65); }
+  .checkin .powered, .checkin .powered b { color: rgba(255,255,255,.6); } .checkin .powered b { color: #fff; }
+  .checkin-card { align-self: center; }
+
+  /* ---------- consultation ---------- */
+  .consult { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; padding: 20px 28px 28px; max-width: 1240px; margin: 0 auto; height: calc(100vh - 64px); }
+  .stage { display: flex; flex-direction: column; min-height: 0; padding: 22px 26px; overflow: hidden; }
+  .stage-top { display: flex; align-items: center; gap: 10px; }
+  .timer { font-family: var(--mono); font-size: 13px; color: var(--dim); margin-left: auto; }
+  .orb-wrap { position: relative; width: min(280px, 60%); aspect-ratio: 1; margin: 6px auto 0; display: grid; place-items: center; flex: none; }
+  .orb-wrap canvas { position: absolute; inset: -12%; width: 124%; height: 124%; }
+  .ava-face { position: relative; width: 44%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 4px solid #fff; box-shadow: 0 14px 30px -10px rgba(16,24,40,.35); }
+  .ava-face img, .ava-face svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ava-video { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: cover; border-radius: 50%; z-index: 2; background: #000; border: 4px solid #fff; }
+  .who { text-align: center; margin-top: 6px; }
+  .who b { font-size: 18px; } .who > span { display: block; font-size: 13px; color: var(--muted); }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .status.speaking { background: var(--accent-soft); color: var(--accent-strong); } .status.speaking i { background: var(--accent); animation: pulse 1s infinite; }
+  .status.listening { background: var(--accent-2-soft); color: #4b47d6; } .status.listening i { background: var(--accent-2); animation: pulse 1.6s infinite; }
+  .status.connecting i { background: var(--urgent); animation: pulse .8s infinite; }
+  .captions { flex: 1; min-height: 120px; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 18px 10px 8px; gap: 12px; }
+  .cap-ava { font-size: clamp(18px, 1.7vw, 22px); font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; max-width: 620px; margin: 0 auto; }
+  .cap-you { font-size: 15px; color: #4b47d6; max-width: 560px; margin: 0 auto; }
+  .cap-you:not(:empty)::before { content: attr(data-name) ' · '; font-weight: 800; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+  .cap-anim { animation: fadeUp .4s var(--ease); }
+  .controls { display: flex; justify-content: center; gap: 18px; padding-top: 10px; }
+  .ctl { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); background: none; border: 0; cursor: pointer; }
+  .ctl span.c { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow-sm); transition: transform .2s var(--ease), box-shadow .2s, background .2s; }
+  .ctl:hover span.c { transform: translateY(-2px) scale(1.04); box-shadow: var(--shadow); }
+  .ctl.end span.c { background: var(--emergency); color: #fff; border-color: transparent; }
+  .ctl.on span.c { background: var(--text); color: #fff; }
+  .tx-toggle { align-self: center; margin-top: 12px; font-size: 13px; }
+  .transcript { margin-top: 10px; max-height: 32vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface-2); }
+  .msg { max-width: 85%; padding: 9px 13px; border-radius: 14px; font-size: 14px; }
+  .msg.agent { align-self: flex-start; background: #fff; }
+  .msg.user { align-self: flex-end; background: var(--accent-2-soft); }
+  .msg small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .msg.tool { align-self: center; background: transparent; color: var(--dim); font-size: 12px; padding: 2px 8px; }
+  .emergency { margin-bottom: 14px; padding: 14px 16px; border-radius: 16px; background: #fdecec; color: #8f1f22; animation: pop .4s var(--ease); font-size: 14px; }
+  .emergency b { display: block; font-size: 16px; color: #b4232a; margin-bottom: 2px; }
+
+  .notes { display: flex; flex-direction: column; min-height: 0; padding: 22px; }
+  .notes-head { display: flex; align-items: center; gap: 14px; }
+  .ring { width: 50px; height: 50px; flex: none; }
+  .ring circle { fill: none; stroke-width: 5; }
+  .ring .bg { stroke: var(--surface-2); }
+  .ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .9s var(--ease); transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .notes-head b { font-size: 17px; display: block; } .notes-head span { font-size: 13px; color: var(--muted); }
+  .topics { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0 8px; }
+  .topic { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--dim); background: var(--surface-2); transition: all .4s var(--ease); }
+  .topic.done { color: var(--accent-strong); background: var(--accent-soft); }
+  .topic.done::before { content: '✓'; }
+  .topic.just { animation: pop .45s var(--ease); }
+  .note-list { flex: 1; min-height: 0; display: grid; align-content: start; gap: 4px; padding-top: 6px; }
+  .note { padding: 11px 12px; border-radius: 14px; animation: noteIn .5s var(--ease); }
+  .note small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
+  .note div { font-size: 15px; }
+  .note.warn div { color: #a0461a; font-weight: 700; }
+  @keyframes noteIn { from { opacity: 0; transform: translateX(16px); background: var(--accent-soft); } 60% { background: var(--accent-soft); } to { opacity: 1; transform: none; background: transparent; } }
+  .notes-empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--dim); font-size: 14px; }
+  .notes-empty .dots span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); margin: 0 3px; animation: pulse 1.2s infinite; }
+  .notes-empty .dots span:nth-child(2) { animation-delay: .2s; } .notes-empty .dots span:nth-child(3) { animation-delay: .4s; }
+  .media-strip { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--line); align-items: center; }
+  .thumb { width: 60px; height: 60px; border-radius: 14px; overflow: hidden; background: #000; position: relative; animation: pop .4s var(--ease); box-shadow: var(--shadow-sm); }
+  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; }
+
+  /* ---------- camera ---------- */
+  .cam { width: min(620px, 100%); }
+  .cam-view { position: relative; margin: 16px 0; border-radius: 20px; overflow: hidden; background: #0d1117; aspect-ratio: 4/3; }
+  .cam-view video, .cam-view img, .cam-view .pv { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-frame { position: absolute; inset: 12%; border: 2px dashed rgba(255,255,255,.6); border-radius: 22px; pointer-events: none; }
+  .cam-count { position: absolute; top: 14px; right: 14px; font-family: var(--mono); font-weight: 700; background: var(--emergency); color: #fff; padding: 4px 10px; border-radius: 999px; }
+  .cam-actions { display: flex; gap: 10px; flex-wrap: wrap; } .cam-actions .btn { flex: 1; }
+
+  /* ---------- result ---------- */
+  .result { max-width: 860px; margin: 0 auto; padding: 30px 24px 60px; display: grid; gap: 18px; }
+  .done-hero { text-align: center; padding: 10px 0 4px; }
+  .check { width: 72px; height: 72px; margin: 0 auto 14px; }
+  .check circle { fill: var(--accent-soft); }
+  .check path { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .7s .2s var(--ease) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .done-hero h1 { font-size: clamp(28px, 4vw, 40px); }
+  .done-hero p { color: var(--muted); font-size: 16.5px; margin: 8px 0 0; }
+  .stepper { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; padding: 18px 10px 14px; }
+  .stepper::before { content: ''; position: absolute; top: 33px; left: 12.5%; right: 12.5%; height: 3px; background: var(--line); border-radius: 3px; }
+  .stepper .bar { position: absolute; top: 33px; left: 12.5%; height: 3px; background: var(--accent); border-radius: 3px; transition: width 1s var(--ease); }
+  .st { text-align: center; position: relative; z-index: 1; padding: 0 6px; }
+  .st .b { width: 32px; height: 32px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--line-2); font-size: 13px; font-weight: 800; color: var(--dim); transition: all .4s var(--ease); }
+  .st.done .b { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .st.active .b { border-color: var(--accent); }
+  .st b { display: block; font-size: 13.5px; } .st span { font-size: 12px; color: var(--muted); }
+  .priority { padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--c) 10%, white); border: 1px solid color-mix(in srgb, var(--c) 30%, white); }
+  .priority b { color: var(--c); font-size: 16px; display: block; }
+  .doc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .doc-ava { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: var(--shadow-sm); }
+  .doc-ava img, .doc-ava svg { width: 100%; height: 100%; object-fit: cover; }
+  .doc-head b { font-size: 16.5px; display: block; } .doc-head span { color: var(--muted); font-size: 13px; }
+  .reply-video { width: 100%; border-radius: 20px; background: #000; display: block; max-height: 60vh; box-shadow: var(--shadow-lg); animation: rise .5s var(--ease); }
+  .waiting { display: grid; place-items: center; text-align: center; padding: 38px 20px; border-radius: 20px; background: var(--surface-2); }
+  .waiting .dots span { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin: 0 4px; animation: pulse 1.2s infinite; }
+  .waiting .dots span:nth-child(2) { animation-delay: .2s; } .waiting .dots span:nth-child(3) { animation-delay: .4s; }
+  .caption { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); font-size: 15px; }
+  .speaking-photo { width: min(240px, 70%); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden; border: 4px solid #fff; animation: talk 1.4s infinite; }
+  .speaking-photo img, .speaking-photo svg { width: 100%; height: 100%; object-fit: cover; }
+  @keyframes talk { 0% { box-shadow: 0 0 0 0 rgba(15,155,142,.35); } 100% { box-shadow: 0 0 0 26px rgba(15,155,142,0); } }
+  .rsteps { display: grid; gap: 8px; margin-top: 16px; text-align: left; }
+  .rstep { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--dim); }
+  .rstep.done { color: var(--text); } .rstep .s { width: 18px; text-align: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .place { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .place:last-child { border-bottom: 0; }
+  .place b { font-size: 14px; } .place small { color: var(--muted); font-size: 12.5px; }
+  .place .d { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+  .lang-toggle { display: flex; gap: 6px; margin-bottom: 10px; }
+
+  @media (max-width: 1000px) {
+    .checkin { grid-template-columns: 1fr; gap: 24px; padding: 22px 16px; align-items: start; min-height: 0; }
+    .hero h1 { font-size: 36px; margin-top: 14px; }
+    .checkin .hero { padding: 28px 24px; border-radius: 24px; }
+    .hero p.lead { font-size: 15.5px; margin: 12px 0 0; }
+    .steps3, .powered, .brand small, #demo-pill { display: none; }
+    .checkin-card { padding: 22px; }
+    .consult { grid-template-columns: 1fr; height: auto; padding: 14px; }
+    .orb-wrap { width: 180px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .topbar { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark"></div><span id="app-name">FirstLook</span><small>Patient</small></div>
+  <span id="demo-pill" class="pill warn hidden"><span class="dot"></span>Demo mode</span>
+  <div class="spacer"></div>
+  <span id="case-pill" class="pill hidden"></span>
+</header>
+
+<!-- 1. Check-in -->
+<main id="checkin" class="checkin">
+  <section class="hero" id="cine">
+    <div class="beam"></div>
+    <span class="eyebrow fade-up"><i></i>Before your GP appointment</span>
+    <h1 class="fade-up" style="--d:1">Your appointment starts <em>before you arrive.</em></h1>
+    <p class="lead fade-up" style="--d:2">Talk Ava through what's going on, in your own words. She briefs your doctor, so your time together is spent on you, not on forms.</p>
+    <div class="steps3">
+      <div class="step3 fade-up" style="--d:3"><div class="ic">🎙️</div><b>Talk it through</b><span>A relaxed 2-minute chat. No forms.</span></div>
+      <div class="step3 fade-up" style="--d:4"><div class="ic">📷</div><b>Show, don't describe</b><span>Ava can ask for a quick photo.</span></div>
+      <div class="step3 fade-up" style="--d:5"><div class="ic">🎬</div><b>Walk in understood</b><span>Your doctor reads it first, and may send a video.</span></div>
+    </div>
+    <div class="powered fade-up" style="--d:6"><span>Voice by <b>ElevenLabs</b></span><span>Guidance by <b>Parallel</b></span><span>Video by <b>VEED</b></span></div>
+  </section>
+  <section class="card checkin-card fade-up" style="--d:2">
+    <h2>Check in for your appointment</h2>
+    <div class="muted" style="font-size:14px">Ten seconds, then you'll chat with Ava.</div>
+    <form id="checkin-form" autocomplete="on">
+      <div><label class="field" for="f-name">Your name</label><input id="f-name" name="name" required placeholder="Sarah Ahmed" /></div>
+      <div class="row">
+        <div><label class="field" for="f-age">Age</label><input id="f-age" name="age" type="number" min="0" max="120" required placeholder="29" /></div>
+        <div><label class="field" for="f-sex">Sex</label><select id="f-sex" name="sex"><option value="female">Female</option><option value="male">Male</option><option value="other">Other / prefer not to say</option></select></div>
+      </div>
+      <div><label class="field" for="f-appt">Your appointment</label><select id="f-appt" name="appointment"></select><div class="appt-note" id="appt-note"></div></div>
+      <div class="row">
+        <div><label class="field" for="f-lang">Language</label><select id="f-lang" name="language"></select></div>
+        <div><label class="field" for="f-loc">Area or postcode</label><input id="f-loc" name="location" placeholder="Shoreditch, London" /></div>
+      </div>
+      <button class="btn btn-accent btn-lg" type="submit" id="start-btn">Start talking to Ava →</button>
+      <div class="consent">Uses your microphone, and your camera only if you agree. In an emergency, call 999.<br />Hackathon prototype, not a medical device.</div>
+    </form>
+  </section>
+</main>
+
+<!-- 2. Consultation -->
+<main id="consult" class="consult hidden">
+  <section class="card stage">
+    <div id="emergency" class="emergency hidden"></div>
+    <div class="stage-top">
+      <div class="status" id="ava-status"><i></i><span>Getting ready…</span></div>
+      <span class="pill live hidden" id="live-pill"><span class="dot"></span>Live</span>
+      <span class="timer" id="timer">00:00</span>
+    </div>
+    <div class="orb-wrap">
+      <canvas id="orb" width="640" height="640"></canvas>
+      <div class="ava-face" id="ava-face"></div>
+    </div>
+    <div class="who"><b>Ava</b><span>AI nurse · <span id="ava-lang">English</span></span></div>
+    <div class="captions">
+      <div class="cap-ava" id="cap-ava">Ava will start in a moment…</div>
+      <div class="cap-you" id="cap-you"></div>
+    </div>
+    <div class="controls">
+      <button class="ctl" id="mute-btn"><span class="c">🎙️</span><span class="l">Mute</span></button>
+      <button class="ctl" id="photo-btn"><span class="c">📷</span>Photo</button>
+      <button class="ctl hidden" id="skip-btn" title="Demo: skip line (→)"><span class="c">⏭</span>Skip</button>
+      <button class="ctl end" id="end-btn"><span class="c">✕</span>End</button>
+    </div>
+    <button class="btn btn-ghost btn-sm tx-toggle" id="tx-toggle">Show full conversation</button>
+    <div id="transcript" class="transcript hidden"></div>
+  </section>
+
+  <aside class="card notes">
+    <div class="notes-head">
+      <svg class="ring" viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="20"/><circle class="fg" id="ring-fg" cx="25" cy="25" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg>
+      <div><b id="notes-title">Notes for your doctor</b><span id="file-sub">Ava writes these as you talk</span></div>
+    </div>
+    <div class="topics" id="topics"></div>
+    <div id="notes" class="note-list scroll"></div>
+    <div class="media-strip hidden" id="media-strip"></div>
+  </aside>
+</main>
+
+<!-- 3. After submission -->
+<main id="result" class="result hidden"></main>
+
+<!-- Camera -->
+<div id="camera" class="modal-bg hidden">
+  <div class="modal cam">
+    <div class="card-title" style="margin-bottom:6px">📷 For your doctor</div>
+    <h2 id="cam-title">Show the affected area</h2>
+    <div class="muted" id="cam-instr">Hold it in good light, about 20 cm from the camera.</div>
+    <div class="cam-view" id="cam-view">
+      <video id="cam-video" autoplay playsinline muted></video>
+      <div class="cam-frame"></div>
+      <div class="cam-count hidden" id="cam-count"></div>
+    </div>
+    <div class="cam-actions" id="cam-actions"></div>
+    <div class="consent" style="margin-top:12px">Only your care team sees this. It's attached to your notes for the doctor.</div>
+  </div>
+</div>
+
+<script>
+  // optional: public/media/hero.mp4 plays behind the check-in panel too
+  fetch('/media/hero.mp4', { method: 'HEAD' }).then((r) => {
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('video')) return;
+    const c = document.getElementById('cine');
+    c.prepend(Object.assign(document.createElement('video'), { src: '/media/hero.mp4', autoplay: true, muted: true, loop: true, playsInline: true, className: 'bg' }));
+    c.classList.add('has-video');
+  }).catch(() => {});
+</script>
+<script type="module" src="/js/patient.js"></script>
+</body>
+</html>
