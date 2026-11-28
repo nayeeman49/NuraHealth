@@ -25,7 +25,7 @@ async function init() {
   if (fromHash && D.cases.some((c) => c.id === fromHash)) select(fromHash);
   else { const first = sorted().find((c) => !c.seed && isOpen(c)) || sorted()[0]; if (first) select(first.id); }
   renderList();
-  events({ case: onCase, notify: onNotify, patient: () => refreshPatients(), reset: () => location.reload() });
+  events({ case: onCase, notify: onNotify, patient: (x) => { refreshPatients(); if (x?.id) reloadAppts(x.id); }, reset: () => location.reload() });
   if ('Notification' in window && Notification.permission === 'default') document.addEventListener('click', () => Notification.requestPermission(), { once: true });
 }
 
@@ -173,6 +173,7 @@ function renderDetail(fresh = false) {
   renderMore(c);
   renderTriage(c);
   renderComposer(c);
+  renderAppts($('#d-appts'), pidOf(c), c);
 }
 
 // ---- tabs: history · conversation · guidance · nearby
@@ -422,7 +423,7 @@ function renderProfile(fresh = false) {
   const P = D.profile; if (!P) return;
   const el = $('#profile-view');
   if (fresh || !el.querySelector('#p-head')) {
-    el.innerHTML = `<div id="p-head"></div><div class="p-grid"><div class="col"><section class="card fade-up" id="p-visits"></section><section class="card fade-up" style="--d:2" id="p-log"></section></div><div class="col"><section class="card fade-up" style="--d:1" id="p-health"></section><section class="card fade-up" style="--d:2" id="p-photos"></section><section class="card fade-up" style="--d:3" id="p-admin"></section></div></div>`;
+    el.innerHTML = `<div id="p-head"></div><div class="p-grid"><div class="col"><section class="card fade-up" id="p-visits"></section><section class="card fade-up" style="--d:2" id="p-log"></section></div><div class="col"><section class="card fade-up appts-card" id="p-appts"></section><section class="card fade-up" style="--d:1" id="p-health"></section><section class="card fade-up" style="--d:2" id="p-photos"></section><section class="card fade-up" style="--d:3" id="p-admin"></section></div></div>`;
     $('#detail').scrollTop = 0;
   }
   const latest = P.cases[0];
@@ -453,6 +454,7 @@ function renderProfile(fresh = false) {
 
   // health summary
   const hs = (label, items, warn) => `<div class="hs-row"><small>${label}</small>${items.length ? items.map((x) => `<span class="hs-chip ${warn ? 'warn' : ''}">${esc(x.v)}<span>${esc(x.case)} · ${fmtDate(x.t, false)}</span></span>`).join('') : '<span class="dim" style="font-size:13.5px">None recorded</span>'}</div>`;
+  renderAppts($('#p-appts'), P.id, P.cases?.[0] || null);
   patch($('#p-health'), `<div class="card-title">Health summary <span class="tag muted">from all visits</span></div>
     ${hs('Allergies', P.health.allergies, true)}${hs('Conditions', P.health.conditions)}${hs('Medications', P.health.medications)}
     <div class="hs-row"><small>Previous complaints</small>${P.cases.map((c) => `<div style="font-size:13.5px;display:flex;gap:8px;padding:3px 0"><span class="mono dim" style="font-size:11.5px;width:52px">${fmtDate(c.createdAt, false)}</span><span>${esc(c.intake?.chief_complaint || '—')}</span></div>`).join('')}</div>`);
@@ -638,4 +640,92 @@ function openNotes(caseId) {
     catch (e) { toast({ title: 'Could not save notes', body: e.message, kind: 'emergency' }); }
     btn.disabled = false;
   };
+}
+
+// ============================================================ appointments
+const AP = { cache: {}, loading: {}, formFor: {}, mode: 'in_person' };
+const MODE_IC = { in_person: '🏥', phone: '📞', video: '🎥' };
+const MODE_LABEL = { in_person: 'In person', phone: 'Phone call', video: 'Video call' };
+const fmtAppt = (iso, withDay = true) => new Date(iso).toLocaleString('en-GB', { ...(withDay ? { weekday: 'short' } : {}), day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function reloadAppts(pid) {
+  if (AP.loading[pid]) return;
+  AP.loading[pid] = true;
+  try { AP.cache[pid] = await api(`/api/patients/${encodeURIComponent(pid)}/appointments`); } catch { AP.cache[pid] = AP.cache[pid] || { items: [] }; }
+  AP.loading[pid] = false;
+  for (const el of [$('#d-appts'), $('#p-appts')]) if (el && el.dataset.pid === pid) renderApptList(el, pid);
+}
+function nextWeekday() { const d = new Date(); d.setDate(d.getDate() + 1); while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); return d; }
+function renderAppts(el, pid, c) {
+  if (!el) return;
+  const key = `${pid}|${c?.id || ''}`;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key; el.dataset.pid = pid;
+    const d = nextWeekday();
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const today = new Date(); const minIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const times = []; for (let m = 8 * 60; m <= 18 * 60; m += 10) times.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+    el.innerHTML = `
+      <div class="card-title">Appointments <span class="tag muted" data-count></span></div>
+      <div data-next></div>
+      <form class="appt-form" autocomplete="off">
+        <label>Date<input type="date" name="date" value="${iso}" min="${minIso}" required></label>
+        <label>Time<select name="time">${times.map((t) => `<option ${t === '09:00' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <div class="full appt-modes">${Object.entries(MODE_LABEL).map(([k, l]) => `<button type="button" data-mode="${k}" class="${k === 'in_person' ? 'on' : ''}">${MODE_IC[k]} ${l}</button>`).join('')}</div>
+        <label>Length<select name="duration"><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
+        <label>Reason<input name="reason" value="${esc(c?.intake?.chief_complaint ? 'Follow-up: ' + c.intake.chief_complaint : '')}" placeholder="e.g. Review results"></label>
+      </form>
+      <div class="appt-foot"><span class="dim" style="font-size:12.5px" data-msg></span><span class="spacer"></span><button class="btn btn-accent btn-sm" type="button" data-book>📅 Book appointment</button></div>
+      <div class="appt-hist" data-hist><div class="skeleton"></div></div>`;
+    let mode = 'in_person';
+    el.querySelector('.appt-modes').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = b.dataset.mode; el.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('on', x === b)); };
+    el.querySelector('[data-book]').onclick = async () => {
+      const f = el.querySelector('form'); const fd = new FormData(f);
+      const at = new Date(`${fd.get('date')}T${fd.get('time')}:00`);
+      if (isNaN(at)) { toast({ title: 'Pick a date and time', icon: '📅' }); return; }
+      if (at < new Date()) { toast({ title: 'That time has already passed', body: 'Choose a later slot.', icon: '📅' }); return; }
+      const btn = el.querySelector('[data-book]'); btn.disabled = true;
+      try {
+        const r = await api(`/api/patients/${encodeURIComponent(pid)}/appointments`, { json: { at: at.toISOString(), mode, duration: fd.get('duration'), reason: fd.get('reason'), caseId: c?.id } });
+        AP.cache[pid] = r;
+        const who = firstName(c?.patient?.name || D.profile?.name || 'the patient');
+        toast({ title: 'Appointment booked', body: `${who} · ${fmtAppt(r.appointment.at)} · ${MODE_LABEL[r.appointment.mode]}`, icon: '📅' });
+        el.querySelector('[data-msg]').innerHTML = `✓ Booked. <a href="#" data-mention>Add to message</a>`;
+        el.querySelector('[data-mention]')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          const ta = $('#reply-text'); if (!ta) return;
+          const a = r.appointment, line = `I've booked you ${a.mode === 'phone' ? 'a phone call' : a.mode === 'video' ? 'a video call' : 'an appointment at the surgery'} on ${new Date(a.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.`;
+          ta.value = ta.value.trim() ? `${ta.value.trim()} ${line}` : `Hi ${who}, ${line}`;
+          ta.dispatchEvent(new Event('input')); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus();
+        });
+        renderApptList(el, pid);
+      } catch (e) { toast({ title: 'Could not book', body: e.message, kind: 'emergency' }); }
+      btn.disabled = false;
+    };
+    el.querySelector('[data-hist]').onclick = async (e) => {
+      const b = e.target.closest('[data-st]'); if (!b) return;
+      b.disabled = true;
+      try { AP.cache[pid] = await api(`/api/patients/${encodeURIComponent(pid)}/appointments/${b.dataset.id}`, { json: { status: b.dataset.st } }); renderApptList(el, pid); }
+      catch (err) { toast({ title: 'Update failed', body: err.message, kind: 'emergency' }); b.disabled = false; }
+    };
+    if (AP.cache[pid]) renderApptList(el, pid);
+    reloadAppts(pid);
+  }
+}
+function renderApptList(el, pid) {
+  const data = AP.cache[pid]; if (!data) return;
+  const now = Date.now();
+  const upcoming = data.items.filter((a) => a.kind === 'booked' && a.status === 'booked' && new Date(a.at).getTime() >= now - 30 * 60000).sort((a, b) => new Date(a.at) - new Date(b.at));
+  const past = data.items.filter((a) => !upcoming.includes(a));
+  const nx = upcoming[0];
+  const d = nx && new Date(nx.at);
+  patch(el.querySelector('[data-next]'), nx ? `<div class="appt-next"><div class="cal"><small>${d.toLocaleString('en-GB', { month: 'short' }).toUpperCase()}</small><b>${d.getDate()}</b></div><div class="t"><b>Next: ${esc(fmtAppt(nx.at))}</b><span>${MODE_IC[nx.mode]} ${MODE_LABEL[nx.mode]} · ${nx.duration} min${nx.reason ? ' · ' + esc(nx.reason) : ''}</span></div></div>` : '');
+  el.querySelector('[data-count]').textContent = `${upcoming.length} upcoming · ${past.length} past`;
+  const row = (a) => {
+    if (a.kind === 'checkin') return `<div class="appt-row"><span class="when">${esc(fmtAppt(a.at))}</span><span class="what"><b>FirstLook check-in</b><span>${esc(a.reason || '—')}${a.slot ? ' · for ' + esc(a.slot.toLowerCase()) : ''}</span></span><span class="appt-st checkin">Check-in</span></div>`;
+    const acts = a.status === 'booked' && new Date(a.at).getTime() >= now - 30 * 60000
+      ? `<span class="acts"><button data-st="completed" data-id="${a.id}" title="Mark as done">✓ Done</button><button data-st="cancelled" data-id="${a.id}" title="Cancel">Cancel</button></span>`
+      : `<span class="appt-st ${a.status}">${{ booked: 'Booked', completed: 'Done', cancelled: 'Cancelled', missed: 'Missed' }[a.status] || a.status}</span>`;
+    return `<div class="appt-row"><span class="when">${esc(fmtAppt(a.at))}</span><span class="what"><b>${MODE_IC[a.mode] || ''} ${MODE_LABEL[a.mode] || 'Appointment'} · ${a.duration} min</b><span>${esc(a.reason || '—')}${a.by ? ' · ' + esc(a.by) : ''}</span></span>${acts}</div>`;
+  };
+  patch(el.querySelector('[data-hist]'), `${upcoming.length ? `<h4>Upcoming</h4>${upcoming.map(row).join('')}` : ''}<h4>History</h4>${past.length ? past.map(row).join('') : '<div class="dim" style="font-size:13px">No previous appointments.</div>'}`);
 }

@@ -575,6 +575,7 @@ function renderResult() {
       <p>Your notes have been sent to ${esc(doc.name)} for your appointment ${esc(appt)}.</p>
       ${S.contact?.phone ? `<div class="sent-note"><span style="font-size:20px">📞</span><span><b>${esc(docShort)} will contact you on ${esc(S.contact.phone)}</b>${S.contact.email ? ` or ${esc(S.contact.email)}` : ''} if they need anything before then.</span><a href="#" data-edit-contact>Change</a></div>`
         : `<div class="sent-note"><span style="font-size:20px">📞</span><span><b>Add your phone number</b> so ${esc(docShort)} can contact you.</span><a href="#" data-edit-contact>Add number</a></div>`}
+      ${c.booked && c.booked.status !== 'cancelled' ? `<div class="sent-note booked-note"><span style="font-size:20px">📅</span><span><b>${esc(docShort)} booked you ${c.booked.mode === 'phone' ? 'a phone call' : c.booked.mode === 'video' ? 'a video call' : 'an appointment'}:</b> ${esc(new Date(c.booked.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))} · ${c.booked.duration} min${c.booked.status === 'completed' ? ' · done' : ''}</span></div>` : ''}
     </div>
     <div class="card stepper fade-up" style="--d:1"><div class="bar" style="width:${Math.max(0, (doneCount - 1) / 3) * 75}%"></div>
       ${steps.map((st, k) => `<div class="st ${st.done ? 'done' : ''} ${st.active && !st.done ? 'active' : ''}"><div class="b">${st.done ? '✓' : st.active ? '<span class="spinner"></span>' : k + 1}</div><b>${st.title}</b><span>${esc(st.sub)}</span></div>`).join('')}

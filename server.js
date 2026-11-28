@@ -422,6 +422,49 @@ route('GET', '/api/patients', (req, res) => {
   send(res, 200, ids.map((id) => { const s = patientSummary(id); delete s.cases; delete s.events; return s; }).sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen)));
 });
 route('GET', '/api/patients/:id', (req, res, { id }) => { const s = patientSummary(id); s ? send(res, 200, s) : send(res, 404, { error: 'No such patient' }); });
+// ---------- appointments (booked by the GP) + check-in history
+const APPT_MODES = { in_person: 'In person', phone: 'Phone call', video: 'Video call' };
+function appointmentsFor(id) {
+  const booked = (db.patients[id]?.appointments || []).map((a) => ({ ...a, kind: 'booked' }));
+  const checkins = db.cases.filter((c) => pid(c) === id).map((c) => ({
+    id: c.id, kind: 'checkin', at: c.createdAt, caseId: c.id, slot: c.patient?.appointment || '',
+    reason: c.intake?.chief_complaint || '', urgency: c.emergencyFlag ? 'emergency' : c.triage?.urgency || null, status: 'completed',
+  }));
+  return { modes: APPT_MODES, items: [...booked, ...checkins].sort((a, b) => new Date(b.at) - new Date(a.at)) };
+}
+route('GET', '/api/patients/:id/appointments', (req, res, { id }) => send(res, 200, appointmentsFor(decodeURIComponent(id))));
+route('POST', '/api/patients/:id/appointments', async (req, res, { id }) => {
+  id = decodeURIComponent(id);
+  const b = await readJson(req);
+  const at = new Date(b.at);
+  if (isNaN(at)) return send(res, 400, { error: 'Pick a date and time.' });
+  const appt = {
+    id: uid('ap_'), at: at.toISOString(),
+    mode: APPT_MODES[b.mode] ? b.mode : 'in_person', duration: Math.max(5, Math.min(60, Number(b.duration) || 10)),
+    reason: String(b.reason || '').slice(0, 200), notes: String(b.notes || '').slice(0, 1000),
+    caseId: b.caseId || null, status: 'booked', by: doctorProfile().name, createdAt: new Date().toISOString(),
+  };
+  const cur = db.patients[id] || {};
+  (cur.appointments ||= []).push(appt);
+  db.patients[id] = cur;
+  const label = `${APPT_MODES[appt.mode]} booked for ${at.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}`;
+  const c = appt.caseId && getCase(appt.caseId);
+  if (c) { c.booked = appt; logEvent(c, 'appointment', `${label} by ${appt.by}`); touch(c); } else save();
+  broadcast('patient', { id });
+  send(res, 200, { appointment: appt, ...appointmentsFor(id) });
+});
+route('POST', '/api/patients/:id/appointments/:aid', async (req, res, { id, aid }) => {
+  id = decodeURIComponent(id);
+  const b = await readJson(req);
+  const a = (db.patients[id]?.appointments || []).find((x) => x.id === aid);
+  if (!a) return send(res, 404, { error: 'No such appointment' });
+  if (['booked', 'completed', 'cancelled', 'missed'].includes(b.status)) { a.status = b.status; a.updatedAt = new Date().toISOString(); }
+  const c = a.caseId && getCase(a.caseId);
+  if (c) { if (c.booked?.id === a.id) c.booked = { ...a }; logEvent(c, 'appointment', `Appointment ${a.status}`); touch(c); } else save();
+  broadcast('patient', { id });
+  send(res, 200, appointmentsFor(id));
+});
+
 route('POST', '/api/patients/:id/admin', async (req, res, { id }) => {
   const b = await readJson(req);
   const allowed = ['nhsNumber', 'dob', 'phone', 'email', 'gp', 'notes', 'flags'];

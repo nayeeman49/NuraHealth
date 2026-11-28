@@ -196,6 +196,34 @@
   .cn-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 12.5px; }
   .cn-foot .spacer { flex: 1; }
   .cn kbd { font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); }
+  /* appointments */
+  .appt-form { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; margin-top: 4px; }
+  .appt-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .appt-form input, .appt-form select { padding: 9px 10px; border-radius: 11px; border: 1px solid var(--line-2); font: inherit; font-size: 14px; background: var(--surface); }
+  .appt-form .full { grid-column: 1 / -1; }
+  .appt-modes { display: flex; gap: 6px; }
+  .appt-modes button { flex: 1; padding: 8px 6px; border-radius: 11px; border: 1px solid var(--line-2); background: var(--surface); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .appt-modes button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+  .appt-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .appt-foot .spacer { flex: 1; }
+  .appt-next { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); margin-bottom: 12px; }
+  .appt-next .cal { width: 46px; flex: none; text-align: center; border-radius: 10px; background: #fff; overflow: hidden; box-shadow: var(--shadow-sm); }
+  .appt-next .cal small { display: block; background: var(--accent); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 2px 0; }
+  .appt-next .cal b { display: block; font-size: 18px; padding: 2px 0 3px; }
+  .appt-next .t b { display: block; font-size: 14.5px; } .appt-next .t span { font-size: 12.5px; color: var(--muted); }
+  .appt-hist { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .appt-hist h4 { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); margin: 4px 0 8px; }
+  .appt-row { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+  .appt-row:last-child { border-bottom: 0; }
+  .appt-row .when { font-family: var(--mono); font-size: 12px; color: var(--muted); line-height: 1.3; }
+  .appt-row .what b { display: block; font-size: 13.5px; }
+  .appt-row .what span { font-size: 12.5px; color: var(--muted); }
+  .appt-row .acts { display: flex; gap: 4px; }
+  .appt-row .acts button { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .appt-st { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+  .appt-st.booked { background: var(--accent-soft); color: var(--accent-strong); }
+  .appt-st.cancelled { background: #fdecec; color: #a12a2a; text-decoration: line-through; }
+  .appt-st.checkin { background: var(--accent-2-soft); color: #4b47d6; }
 </style>
 </head>
 <body>
@@ -237,6 +265,7 @@
         <div class="col">
           <section class="card" id="d-triage"></section>
           <section class="card composer" id="d-composer"></section>
+          <section class="card appts-card" id="d-appts"></section>
         </div>
       </div>
     </div>
