@@ -169,6 +169,7 @@ function renderDetail(fresh = false) {
     ${media.length ? `<div class="photos">${media.map((m) => `<div class="g" data-src="${m.url}" data-kind="${m.kind}">${m.kind === 'video' ? `<video src="${m.url}" muted autoplay loop playsinline></video>` : `<img src="${m.url}" alt="">`}<span class="cap">${esc(m.bodyPart || m.kind)}</span></div>`).join('')}</div>` : ''}`);
   if (briefChanged) $$('#d-brief .g').forEach((g) => (g.onclick = () => lightbox(g.dataset.src, g.dataset.kind)));
 
+  renderNotes(c);
   renderMore(c);
   renderTriage(c);
   renderComposer(c);
@@ -583,3 +584,58 @@ $('#tw-reset').onclick = async () => {
   D.doctor = await api('/api/doctor/profile', { json: { resetVoice: true, resetPhoto: true } });
   renderMe(); D.composerFor = null; renderDetail(); openTwin();
 };
+
+// ---- consultation notes: the GP dictates (e.g. with Wispr Flow) into one big box
+const CN_HEADS = ['History', 'Examination', 'Assessment', 'Plan', 'Safety-netting', 'Follow-up'];
+function fmtNotes(t) {
+  return esc(t).replace(new RegExp(`(^|\\n)\\s*(${CN_HEADS.join('|')}|Impression|Diagnosis|Advice)\\s*:`, 'gi'), '$1<b>$2:</b>');
+}
+function planOf(t) {
+  const m = t.match(/(?:^|\n)\s*plan\s*:\s*([\s\S]*?)(?=\n\s*(?:safety-netting|follow-up|advice)\s*:|$)/i);
+  return m ? m[1].trim() : '';
+}
+function renderNotes(c) {
+  const n = c.clinicianNotes;
+  const html = n?.text
+    ? `<div class="card-title">Consultation notes <span class="tag muted">${esc(n.by || '')} · ${timeAgo(n.at)}</span></div>
+       <div class="cn-body">${fmtNotes(n.text)}</div>
+       <div class="cn-meta"><span>${n.text.split(/\s+/).length} words</span><span class="spacer"></span>
+         ${planOf(n.text) ? '<button class="btn btn-sm btn-ghost" id="cn-plan">Use plan as video message</button>' : ''}
+         <button class="btn btn-sm btn-ghost" id="cn-copy">Copy</button>
+         <button class="dictate-btn" id="cn-open">🗣️ Edit / dictate more</button></div>`
+    : `<div class="card-title">Consultation notes</div>
+       <div class="cn-empty"><p>Dictate your notes for this patient in one go: history, examination, assessment and plan.</p><button class="dictate-btn" id="cn-open">🗣️ Dictate notes</button></div>`;
+  if (patch($('#d-notes'), html)) {
+    $('#cn-open').onclick = () => openNotes(c.id);
+    const cp = $('#cn-copy'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(n.text); toast({ title: 'Notes copied', icon: '✓' }); } catch { toast({ title: 'Copy failed', kind: 'emergency' }); } };
+    const pl = $('#cn-plan'); if (pl) pl.onclick = () => { const ta = $('#reply-text'); if (!ta) return; ta.value = planOf(n.text); ta.dispatchEvent(new Event('input')); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus(); };
+  }
+}
+function openNotes(caseId) {
+  const c = D.cases?.find?.((x) => x.id === caseId) || D.current || {};
+  const m = $('#cn'), ta = $('#cn-text');
+  $('#cn-who').textContent = c.patient?.name || 'this patient';
+  ta.value = c.clinicianNotes?.text || '';
+  const count = () => { const k = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; $('#cn-count').textContent = `${k} word${k === 1 ? '' : 's'}`; };
+  ta.oninput = count; count();
+  $('#cn-heads').innerHTML = CN_HEADS.map((h) => `<button type="button" data-h="${h}">+ ${h}</button>`).join('');
+  $('#cn-heads').onclick = (e) => {
+    const h = e.target.closest('[data-h]')?.dataset.h; if (!h) return;
+    const pos = ta.selectionStart ?? ta.value.length;
+    const before = ta.value.slice(0, pos), after = ta.value.slice(pos);
+    const ins = `${before && !before.endsWith('\n') ? '\n' : ''}${h}: `;
+    ta.value = before + ins + after; ta.focus();
+    ta.selectionStart = ta.selectionEnd = pos + ins.length; count();
+  };
+  m.classList.remove('hidden');
+  setTimeout(() => { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; }, 50);
+  const close = () => m.classList.add('hidden');
+  $('#cn-cancel').onclick = close;
+  m.onclick = (e) => { if (e.target === m) close(); };
+  $('#cn-save').onclick = async () => {
+    const btn = $('#cn-save'); btn.disabled = true;
+    try { await api(`/api/cases/${caseId}`, { method: 'PATCH', json: { clinicianNotes: ta.value } }); toast({ title: 'Notes saved', body: c.patient?.name || '', icon: '✓' }); close(); }
+    catch (e) { toast({ title: 'Could not save notes', body: e.message, kind: 'emergency' }); }
+    btn.disabled = false;
+  };
+}

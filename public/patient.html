@@ -205,6 +205,20 @@
   .self-actions .spacer { flex: 1; }
   .dictate-all { display: inline-flex; align-items: center; gap: 8px; }
   .self-tip { font-size: 12px; color: var(--dim); }
+  .speak-all { display: flex; align-items: center; gap: 14px; margin: 14px 0 4px; padding: 14px 16px; border-radius: 18px; border: 0; width: 100%; text-align: left; cursor: pointer; color: #fff; background: linear-gradient(120deg, #0f9b8e, #5b5ee8); box-shadow: 0 14px 30px -14px rgba(79,91,213,.7); transition: transform .25s var(--ease), box-shadow .25s; }
+  .speak-all:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -14px rgba(79,91,213,.8); }
+  .speak-all .ic { width: 42px; height: 42px; flex: none; border-radius: 13px; display: grid; place-items: center; font-size: 20px; background: rgba(255,255,255,.18); }
+  .speak-all b { display: block; font-size: 15.5px; } .speak-all span { font-size: 12.5px; opacity: .85; }
+  .narr { width: min(820px, 100%); }
+  .narr textarea { width: 100%; min-height: 260px; margin-top: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-2); font: inherit; font-size: 16px; line-height: 1.55; resize: vertical; outline: none; }
+  .narr textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .narr .qs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .narr .qs span { font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+  .narr .foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .narr .foot .spacer { flex: 1; }
+  .narr kbd { font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); }
+  .sf.filled textarea { animation: filledIn 1.6s var(--ease); }
+  @keyframes filledIn { 0%, 40% { background: var(--accent-soft); border-color: var(--accent); } }
 </style>
 </head>
 <body>
@@ -286,6 +300,7 @@
       </div>
       <span class="self-progress" id="self-progress">0 / 0</span>
     </div>
+    <button type="button" class="speak-all" id="speak-all"><span class="ic">🗣️</span><span><b>Say it all in one go</b><span>Dictate everything in one go with Wispr Flow (or type). We'll sort it into the questions below.</span></span></button>
     <div class="self-bar"><i id="self-bar"></i></div>
     <form id="self-form" class="self-fields scroll" autocomplete="off"></form>
     <div class="self-actions">
@@ -309,6 +324,20 @@
 
 <!-- 3. After submission -->
 <main id="result" class="result hidden"></main>
+
+<!-- One long answer (dictate with Wispr Flow) -->
+<div id="narr" class="modal-bg hidden">
+  <div class="modal narr" role="dialog" aria-labelledby="narr-title">
+    <div class="card-title" style="margin-bottom:6px">🗣️ In your own words</div>
+    <h2 id="narr-title">Tell us everything in one go</h2>
+    <div class="muted" style="font-size:14px">Click in the box, hold your Wispr Flow key (usually <kbd>fn</kbd>) and just talk. Try to cover these:</div>
+    <div class="qs" id="narr-qs"></div>
+    <textarea id="narr-text" placeholder="e.g. I've had a sore throat and a fever for three days. It started on Wednesday. It's a sharp pain on the right side, about six out of ten, worse when I swallow. I'm really tired too. No chest pain or breathing problems. I have asthma and use a blue inhaler. I'm allergic to penicillin. I'm worried I might need antibiotics."></textarea>
+    <div class="foot"><span class="dim" id="narr-count" style="font-size:12.5px">0 words</span><span class="spacer"></span>
+      <button class="btn btn-ghost" type="button" id="narr-cancel">Cancel</button>
+      <button class="btn btn-accent" type="button" id="narr-go">Sort into the form →</button></div>
+  </div>
+</div>
 
 <!-- Camera -->
 <div id="camera" class="modal-bg hidden">

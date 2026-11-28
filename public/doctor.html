@@ -179,6 +179,23 @@
   .admin-grid input, .admin-grid textarea { padding: 9px 11px; font-size: 13.5px; border-radius: 11px; }
   @media (max-width: 1280px) { .d-grid, .p-grid { grid-template-columns: 1fr; } }
   @media (max-width: 860px) { body { overflow: auto; } .layout { grid-template-columns: 1fr; height: auto; } .queue { max-height: 45vh; } .twin-grid, .facts { grid-template-columns: 1fr 1fr; } .date { display: none; } }
+  .notes-card .cn-empty { display: flex; align-items: center; gap: 14px; }
+  .notes-card .cn-empty p { margin: 0; font-size: 13.5px; color: var(--muted); flex: 1; }
+  .dictate-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 13px; cursor: pointer; font-weight: 700; font-size: 14px; color: #fff; background: linear-gradient(120deg, #0f9b8e, #5b5ee8); box-shadow: 0 10px 24px -12px rgba(79,91,213,.7); transition: transform .2s var(--ease); white-space: nowrap; }
+  .dictate-btn:hover { transform: translateY(-1px); }
+  .cn-body { font-size: 14.5px; line-height: 1.6; white-space: pre-line; margin-top: 4px; }
+  .cn-body b { color: var(--accent-strong); }
+  .cn-meta { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--dim); flex-wrap: wrap; }
+  .cn-meta .spacer { flex: 1; }
+  .modal.cn { width: min(860px, 100%); }
+  .cn textarea { width: 100%; min-height: 300px; margin-top: 12px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-2); font: inherit; font-size: 15.5px; line-height: 1.6; resize: vertical; outline: none; }
+  .cn textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .cn-heads { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .cn-heads button { font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; }
+  .cn-heads button:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .cn-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 12.5px; }
+  .cn-foot .spacer { flex: 1; }
+  .cn kbd { font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); }
 </style>
 </head>
 <body>
@@ -214,6 +231,7 @@
       <div class="d-grid">
         <div class="col">
           <section class="card" id="d-brief"></section>
+          <section class="card notes-card" id="d-notes"></section>
           <section class="card" id="d-more"></section>
         </div>
         <div class="col">
@@ -223,6 +241,20 @@
       </div>
     </div>
   </main>
+</div>
+
+<!-- Consultation notes (dictate with Wispr Flow) -->
+<div id="cn" class="modal-bg hidden">
+  <div class="modal cn" role="dialog" aria-labelledby="cn-title">
+    <div class="card-title" style="margin-bottom:6px">🗣️ Consultation notes</div>
+    <h2 id="cn-title">Notes for <span id="cn-who"></span></h2>
+    <div class="muted" style="font-size:14px">Click in the box, hold your Wispr Flow key (usually <kbd>fn</kbd>) and dictate. Tap a heading to add it where your cursor is.</div>
+    <div class="cn-heads" id="cn-heads"></div>
+    <textarea id="cn-text" placeholder="History: …&#10;Examination: …&#10;Assessment: …&#10;Plan: …&#10;Safety-netting: …"></textarea>
+    <div class="cn-foot"><span class="dim" id="cn-count">0 words</span><span class="spacer"></span>
+      <button class="btn btn-ghost" type="button" id="cn-cancel">Cancel</button>
+      <button class="btn btn-accent" type="button" id="cn-save">Save notes</button></div>
+  </div>
 </div>
 
 <div id="twin" class="modal-bg hidden">

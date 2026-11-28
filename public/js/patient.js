@@ -1,3 +1,4 @@
+import { extractIntake } from './narrative.js';
 import { $, esc, api, patch, events, URGENCY, firstName, sevMeter, toast, chime, avatarSvg, hostOf } from './common.js';
 
 const params = new URLSearchParams(location.search);
@@ -305,6 +306,7 @@ async function submitCase(p, by) {
   S.submitted = true;
   clearTimeout(syncTimer);
   if (!S.intake.summary) S.intake.summary = composeSummary(S.intake);
+  if (S.narrative && !S.intake.summary.includes('In their own words')) S.intake.summary += `\n\nIn their own words: “${S.narrative.slice(0, 1500)}”`;
   try {
     S.caseData = await api(`/api/cases/${S.caseId}/submit`, { json: { intake: S.intake, transcript: S.transcript, by, ...(S.self ? { source: 'self' } : {}) } });
   } catch (e) { S.submitted = false; return `The case could not be sent (${e.message}). Ask the patient to try again.`; }
@@ -786,6 +788,7 @@ function startSelf() {
   } else $('#self-tip').textContent = SR ? 'Tip: tap 🎙️ and speak. Tap it again to stop.' : 'Tip: tap 🎙️, speak, then tap again to transcribe.';
   $('#self-photo').onclick = () => openCamera({ body_part: 'affected area', instructions: 'Hold it in good light, about 20 cm from the camera.', capture_type: 'photo' }, true);
   $('#self-submit').onclick = selfSubmit;
+  $('#speak-all').onclick = openNarrative;
   addMessage('tool', 'Patient is filling in the notes themselves (voice dictation or typing)');
   selfProgress();
   setTimeout(() => $('#sf-chief_complaint')?.focus(), 200);
@@ -895,4 +898,43 @@ async function selfSubmit() {
   if (!S.submitted) { btn.disabled = false; btn.textContent = 'Send to my doctor →'; toast({ title: 'Not sent', body: msg, kind: 'emergency', icon: '!' }); return; }
   S.ended = true;
   showResult();
+}
+
+// ---- "Say it all in one go": one long answer (e.g. Wispr Flow dictation) sorted into the fields
+function openNarrative() {
+  stopDictation();
+  const m = $('#narr'), ta = $('#narr-text');
+  $('#narr-qs').innerHTML = ['What is wrong', 'When it started', 'Where', 'What it feels like', 'How bad (0–10)', 'Better / worse', 'Other symptoms', 'Warning signs', 'Conditions', 'Medicines', 'Allergies', 'Your worry'].map((q) => `<span>${q}</span>`).join('');
+  if (!ta.value && S.narrative) ta.value = S.narrative;
+  const count = () => { const n = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; $('#narr-count').textContent = `${n} word${n === 1 ? '' : 's'}`; };
+  ta.oninput = count; count();
+  m.classList.remove('hidden');
+  setTimeout(() => ta.focus(), 50);
+  const close = () => m.classList.add('hidden');
+  $('#narr-cancel').onclick = close;
+  m.onclick = (e) => { if (e.target === m) close(); };
+  $('#narr-go').onclick = () => {
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    S.narrative = text;
+    const got = extractIntake(text);
+    const filled = [];
+    for (const [k] of FIELDS) {
+      if (got[k] === undefined || got[k] === '') continue;
+      if (has(k) && k !== 'severity') continue; // never overwrite what the patient already typed
+      S.intake[k] = k === 'severity' ? Number(got[k]) : String(got[k]);
+      filled.push(k);
+      const el = $(`#sf-${k}`);
+      if (k === 'severity') { el.value = S.intake.severity; $('#sev-out').textContent = `${S.intake.severity}/10`; }
+      else { el.value = S.intake[k]; autoGrow(el); }
+      const box = el.closest('.sf'); box.classList.remove('filled'); void box.offsetWidth; box.classList.add('filled');
+    }
+    if (!has('chief_complaint')) { S.intake.chief_complaint = text.slice(0, 160); $('#sf-chief_complaint').value = S.intake.chief_complaint; filled.push('chief_complaint'); }
+    close();
+    addMessage('user', text);
+    renderFields(filled); selfProgress(); checkRedFlags(); sync();
+    toast({ title: `Filled ${filled.length} of ${FIELDS.length} questions`, body: 'Have a quick look, fix anything that is off, then send it to your doctor.', icon: '✓', ms: 7000 });
+    const firstEmpty = FIELDS.find(([k]) => !has(k));
+    if (firstEmpty) $(`#sf-${firstEmpty[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 }

@@ -184,6 +184,12 @@ route('PATCH', '/api/cases/:id', async (req, res, { id }) => {
     broadcast('notify', { kind: 'emergency', caseId: c.id, title: `Emergency flagged: ${c.patient.name}`, body: c.emergencyFlag.reason });
     logEvent(c, 'alert', `Red flag raised by Ava: ${c.emergencyFlag.reason}`);
   }
+  if (typeof b.clinicianNotes === 'string') {
+    const text = b.clinicianNotes.trim().slice(0, 10000);
+    const first = !c.clinicianNotes?.text;
+    c.clinicianNotes = text ? { text, at: new Date().toISOString(), by: doctorProfile().name } : null;
+    if (text) logEvent(c, 'note', `${first ? 'Consultation notes written' : 'Consultation notes updated'} by ${doctorProfile().name}`);
+  }
   if (b.status && ['intake', 'new', 'triaged', 'in_review', 'replied', 'closed'].includes(b.status)) c.status = b.status;
   if (b.conversationId && !c.conversationId) { c.conversationId = String(b.conversationId).slice(0, 80); logEvent(c, 'call', `ElevenLabs conversation ${c.conversationId}`); }
   if (b.callEnded && !c.callEndedAt) {
