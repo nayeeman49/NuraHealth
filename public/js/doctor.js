@@ -178,6 +178,7 @@ function renderDetail(fresh = false) {
   if (briefChanged) $$('#d-brief .g').forEach((g) => (g.onclick = () => lightbox(g.dataset.src, g.dataset.kind)));
 
   renderNotes(c);
+  renderClinical(c, fresh);
   renderResearch(c);
   renderMore(c);
   renderTriage(c);
@@ -443,7 +444,7 @@ const pidOf = (c) => c.patientId || `${String(c.patient?.name || 'patient').toLo
 const initials = (n) => String(n || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const fmtDate = (iso, withTime = true) => { const d = new Date(iso); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + (withTime ? ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); };
 const dur = (s) => (s ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` : '');
-const LOG_ICON = { call: '📞', media: '📷', alert: '🚨', submit: '📝', triage: '⚡', reply: '🎬', error: '⚠️' };
+const LOG_ICON = { call: '📞', media: '📷', alert: '🚨', submit: '📝', triage: '⚡', reply: '🎬', error: '⚠️', clinical: '🩺', transfer: '⇄', appointment: '📅', note: '🗒️', contact: '☎️' };
 
 function navUI() {
   $$('#nav .tab').forEach((t) => t.classList.toggle('on', t.dataset.v === D.view));
@@ -617,7 +618,7 @@ function renderProfile(fresh = false) {
   renderAppts($('#p-appts'), P.id, P.cases?.[0] || null);
 
   // activity log (folded away by default)
-  const types = [['all', 'All'], ['call', 'Calls'], ['triage', 'Triage'], ['reply', 'Messages'], ['alert', 'Alerts']];
+  const types = [['all', 'All'], ['call', 'Calls'], ['triage', 'Triage'], ['reply', 'Messages'], ['clinical', 'Clinical'], ['alert', 'Alerts']];
   const evs = P.events.filter((e) => D.logFilter === 'all' || e.type === D.logFilter || (D.logFilter === 'alert' && e.type === 'error'));
   if (patch($('#p-log'), `<div class="filters">${types.map(([k, l]) => `<button class="${D.logFilter === k ? 'on' : ''}" data-lf="${k}">${l}</button>`).join('')}</div>
     <div class="log">${evs.slice(0, 60).map((e) => `<div class="log-row"><time>${fmtDate(e.t)}</time><span class="log-ic ${e.type}">${LOG_ICON[e.type] || '•'}</span><span>${esc(e.text)}</span><span></span></div>`).join('') || '<div class="empty">No events.</div>'}</div>`)) {
@@ -886,4 +887,174 @@ function renderApptList(el, pid) {
     return `<div class="appt-row"><span class="when">${esc(fmtAppt(a.at))}</span><span class="what"><b>${MODE_IC[a.mode] || ''} ${MODE_LABEL[a.mode] || 'Appointment'} · ${a.duration} min</b><span>${esc(a.reason || '—')}${a.by ? ' · ' + esc(a.by) : ''}</span></span>${acts}</div>`;
   };
   patch(el.querySelector('[data-hist]'), `${upcoming.length ? `<h4>Upcoming</h4>${upcoming.map(row).join('')}` : ''}<h4>History</h4>${past.length ? past.map(row).join('') : '<div class="dim" style="font-size:13px">No previous appointments.</div>'}`);
+}
+
+// ============================================================ clinical tools: vitals + NEWS2, prescribing, referrals, fit notes, outcome
+const CL_TABS = [['vitals', '🩺 Vitals'], ['rx', '💊 Prescribe'], ['ref', '📨 Refer'], ['fit', '📄 Fit note'], ['out', '✅ Outcome']];
+const RISK_CLS = { high: 'bad', medium: 'warn', 'low-medium': 'warn', low: 'ok' };
+const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
+let FORM = null;
+async function loadFormulary() { if (!FORM) FORM = await api('/api/formulary'); return FORM; }
+function cdraft(c) {
+  D.cdraft ||= {};
+  if (!D.cdraft[c.id]) {
+    const i = c.intake || {}, q = c.research?.quick || {};
+    const lastObs = c.observations?.[0];
+    D.cdraft[c.id] = {
+      tab: 'vitals', obs: { source: 'clinic', avpu: 'A' },
+      rx: { items: [], pharmacy: '', ok: false, warnings: [] },
+      ref: { specialty: '', urgency: 'routine', reason: i.chief_complaint || '', details: i.summary || '', obs: lastObs ? obsText(lastObs) : '', question: '' },
+      fit: { condition: i.chief_complaint || '', fit: 'not_fit', adjustments: [], from: isoDay(Date.now()), to: isoDay(Date.now() + 6 * 864e5), reassess: false, comments: '' },
+      out: { outcome: '', problem: q.differentials?.[0]?.condition || '', safetyNet: (q.safety_netting || []).join(' '), followUp: '', close: true },
+    };
+  }
+  return D.cdraft[c.id];
+}
+function obsText(o) {
+  const b = [o.temp != null && `T ${o.temp}°C`, o.hr != null && `HR ${o.hr}`, o.sbp != null && `BP ${o.sbp}${o.dbp ? '/' + o.dbp : ''}`, o.rr != null && `RR ${o.rr}`, o.spo2 != null && `SpO2 ${o.spo2}%${o.o2 ? ' on O2' : ''}`, o.avpu && `AVPU ${o.avpu}`].filter(Boolean);
+  return `${b.join(', ')}${o.news2 ? ` · NEWS2 ${o.news2.total}` : ''} (${o.source}, ${new Date(o.at).toLocaleDateString('en-GB')})`;
+}
+function n2Badge(n) { return n ? `<span class="n2 ${RISK_CLS[n.risk]}" title="${esc(n.action)}">NEWS2 <b>${n.total}</b> · ${esc(n.risk)}${n.complete ? '' : ' · partial'}</span>` : ''; }
+
+function renderClinical(c, fresh) {
+  const el = $('#d-clinical'); if (!el) return;
+  if (c.status === 'intake') { patch(el, ''); el.style.display = 'none'; return; }
+  el.style.display = '';
+  if (!FORM) { loadFormulary().then(() => renderClinical(c, true)); return; }
+  if (!fresh && el.contains(document.activeElement) && document.activeElement.matches('input,textarea,select')) return; // don't clobber typing
+  const d = cdraft(c), i = c.intake || {};
+  const docs = [...(c.prescriptions || []).map((x) => ({ ...x, label: `💊 ${x.items.map((y) => y.drug.split(' ').slice(0, 2).join(' ')).join(', ')}` })),
+    ...(c.referrals || []).map((x) => ({ ...x, label: `📨 ${x.specialty} · ${FORM.urgency[x.urgency]}` })),
+    ...(c.fitNotes || []).map((x) => ({ ...x, label: `📄 Fit note ${new Date(x.from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} – ${new Date(x.to).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` }))].sort((a, b) => b.at.localeCompare(a.at));
+  const allergy = i.allergies && !/^(none|no|nil|nkda|no known)/i.test(i.allergies);
+  const t = d.tab;
+  const val = (o, k) => esc(o[k] ?? '');
+  let body = '';
+  if (t === 'vitals') {
+    const f = (k, l, unit, ph) => `<label class="cl-f">${l}<span class="cl-u"><input type="number" step="any" data-obs="${k}" value="${val(d.obs, k)}" placeholder="${ph}">${unit ? `<i>${unit}</i>` : ''}</span></label>`;
+    body = `<div class="cl-grid">${f('temp', 'Temperature', '°C', '37.0')}${f('hr', 'Heart rate', 'bpm', '72')}${f('sbp', 'Systolic BP', 'mmHg', '120')}${f('dbp', 'Diastolic BP', 'mmHg', '80')}${f('rr', 'Resp. rate', '/min', '16')}${f('spo2', 'SpO₂', '%', '98')}
+      <label class="cl-f">Consciousness<select data-obs="avpu">${['A', 'C', 'V', 'P', 'U'].map((x) => `<option ${d.obs.avpu === x ? 'selected' : ''} value="${x}">${{ A: 'Alert', C: 'New confusion', V: 'Voice', P: 'Pain', U: 'Unresponsive' }[x]}</option>`).join('')}</select></label>
+      <label class="cl-f">Source<select data-obs="source"><option value="clinic" ${d.obs.source === 'clinic' ? 'selected' : ''}>Measured in clinic</option><option value="home" ${d.obs.source === 'home' ? 'selected' : ''}>Patient reported (home kit)</option></select></label>
+      ${f('weight', 'Weight', 'kg', '70')}${f('height', 'Height', 'cm', '170')}${f('glucose', 'Blood glucose', 'mmol/L', '5.5')}${f('peakflow', 'Peak flow', 'L/min', '450')}
+      <label class="cl-chk"><input type="checkbox" data-obs="o2" ${d.obs.o2 ? 'checked' : ''}> On supplemental oxygen</label></div>
+      <div class="cl-n2" id="cl-n2"></div>
+      <div class="cl-act"><span class="dim">NEWS2 uses temperature, HR, BP, RR, SpO₂ and consciousness.</span><span class="spacer"></span><button class="btn btn-sm btn-primary" data-cl-save="obs">Record observations</button></div>
+      ${c.observations?.length ? `<table class="cl-tbl"><tr><th>When</th><th>Readings</th><th>Score</th></tr>${c.observations.slice(0, 5).map((o) => `<tr><td>${timeAgo(o.at)}<br><span class="dim">${esc(o.source)}</span></td><td>${esc(obsText(o).replace(/ · NEWS2.*$/, '').replace(/ \(.*\)$/, ''))}${o.bmi ? ` · BMI ${o.bmi}` : ''}${o.glucose != null ? ` · BG ${o.glucose}` : ''}${o.peakflow != null ? ` · PEF ${o.peakflow}` : ''}</td><td>${n2Badge(o.news2)}</td></tr>`).join('')}</table>` : ''}`;
+  } else if (t === 'rx') {
+    body = `${allergy ? `<div class="cl-allergy">⚠️ Allergies: <b>${esc(i.allergies)}</b></div>` : `<div class="cl-allergy ok">No known allergies recorded</div>`}
+      ${i.medications && !/^(none|no|nil)/i.test(i.medications) ? `<div class="dim" style="font-size:12.5px;margin:-4px 0 10px">Current medication: ${esc(i.medications)}</div>` : ''}
+      <div class="cl-add"><input list="cl-drugs" id="cl-drug" placeholder="Search the formulary, e.g. amoxicillin"><datalist id="cl-drugs">${FORM.formulary.map((x) => `<option value="${esc(x.drug)}">`).join('')}</datalist><button class="btn btn-sm" data-cl-add>+ Add</button></div>
+      <div class="cl-items">${d.rx.items.map((x, k) => `<div class="cl-item"><div class="cl-item-h"><b>${esc(x.drug)}</b><button class="x" data-rx-del="${k}" title="Remove">✕</button></div>
+        <div class="cl-item-g"><input data-rx="${k}" data-k="directions" value="${esc(x.directions)}" placeholder="Directions"><input data-rx="${k}" data-k="duration" value="${esc(x.duration)}" placeholder="Duration"><input data-rx="${k}" data-k="quantity" value="${esc(x.quantity)}" placeholder="Quantity"></div></div>`).join('') || '<div class="dim" style="font-size:13px;padding:8px 0">No items yet.</div>'}</div>
+      <div id="cl-warn">${warnHtml(d.rx.warnings)}</div>
+      <label class="cl-f" style="margin-top:8px">Nominated pharmacy<input data-rxp value="${esc(d.rx.pharmacy)}" placeholder="e.g. Boots, 12 High Street"></label>
+      <div class="cl-act">${d.rx.warnings.length ? `<label class="cl-chk"><input type="checkbox" id="cl-ack" ${d.rx.ok ? 'checked' : ''}> I've reviewed the warnings and want to prescribe</label>` : '<span class="dim">Safety checks run as you add items. Always check the BNF.</span>'}<span class="spacer"></span><button class="btn btn-sm btn-primary" data-cl-save="rx" ${d.rx.items.length ? '' : 'disabled'}>Issue prescription</button></div>`;
+  } else if (t === 'ref') {
+    const r = d.ref;
+    body = `<div class="cl-grid two"><label class="cl-f">Specialty<select data-ref="specialty"><option value="">Choose…</option>${FORM.specialties.map((x) => `<option ${r.specialty === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      <label class="cl-f">Urgency<select data-ref="urgency">${Object.entries(FORM.urgency).map(([k, l]) => `<option value="${k}" ${r.urgency === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+      <label class="cl-f">Reason for referral<input data-ref="reason" value="${val(r, 'reason')}"></label>
+      <label class="cl-f">History<textarea rows="3" data-ref="details">${val(r, 'details')}</textarea></label>
+      <label class="cl-f">Examination &amp; observations<input data-ref="obs" value="${val(r, 'obs')}" placeholder="Record vitals to fill this in"></label>
+      <label class="cl-f">Question for the specialist<input data-ref="question" value="${val(r, 'question')}" placeholder="What would you like them to answer?"></label>
+      <div class="cl-act"><span class="dim">Medication, allergies and history are added to the letter automatically.</span><span class="spacer"></span><button class="btn btn-sm btn-primary" data-cl-save="ref">Send referral</button></div>`;
+  } else if (t === 'fit') {
+    const f = d.fit, adj = [['phased', 'Phased return'], ['hours', 'Altered hours'], ['duties', 'Amended duties'], ['adaptations', 'Workplace adaptations']];
+    body = `<label class="cl-f">Condition<input data-fit="condition" value="${val(f, 'condition')}"></label>
+      <div class="cl-seg"><button class="${f.fit === 'not_fit' ? 'on' : ''}" data-fitv="not_fit">Not fit for work</button><button class="${f.fit === 'may_be_fit' ? 'on' : ''}" data-fitv="may_be_fit">May be fit, with advice</button></div>
+      ${f.fit === 'may_be_fit' ? `<div class="cl-chks">${adj.map(([k, l]) => `<label class="cl-chk"><input type="checkbox" data-adj="${k}" ${f.adjustments.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}
+      <div class="cl-grid two"><label class="cl-f">From<input type="date" data-fit="from" value="${val(f, 'from')}"></label><label class="cl-f">To<input type="date" data-fit="to" value="${val(f, 'to')}"></label></div>
+      <label class="cl-f">Comments<textarea rows="2" data-fit="comments" placeholder="Functional effects, advice for the employer">${val(f, 'comments')}</textarea></label>
+      <div class="cl-act"><label class="cl-chk"><input type="checkbox" data-fit="reassess" ${f.reassess ? 'checked' : ''}> Reassess at the end of this period</label><span class="spacer"></span><button class="btn btn-sm btn-primary" data-cl-save="fit">Issue fit note</button></div>`;
+  } else {
+    const o = d.out, diffs = c.research?.quick?.differentials || [];
+    body = c.outcome ? `<div class="cl-done"><b>${esc(c.outcome.label)}</b>${c.outcome.problem ? ` · ${esc(c.outcome.problem)}` : ''}<div class="dim">${esc(c.outcome.by)} · ${timeAgo(c.outcome.at)}${c.outcome.followUp ? ` · follow up in ${esc(c.outcome.followUp)}` : ''}</div>${c.outcome.safetyNet ? `<p>${esc(c.outcome.safetyNet)}</p>` : ''}${c.status === 'closed' ? '<button class="btn btn-sm" data-cl-reopen>Reopen request</button>' : ''}</div>` : '';
+    body += `<div class="cl-grid two"><label class="cl-f">Outcome<select data-out="outcome"><option value="">Choose…</option>${Object.entries(FORM.outcomes).map(([k, l]) => `<option value="${k}" ${o.outcome === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="cl-f">Working diagnosis<input list="cl-dx" data-out="problem" value="${val(o, 'problem')}" placeholder="Problem / diagnosis"><datalist id="cl-dx">${diffs.map((x) => `<option value="${esc(x.condition)}">`).join('')}</datalist></label></div>
+      <label class="cl-f">Safety-netting advice given<textarea rows="3" data-out="safetyNet">${val(o, 'safetyNet')}</textarea></label>
+      <div class="cl-grid two"><label class="cl-f">Follow-up<select data-out="followUp">${['', '2 days', '1 week', '2 weeks', '4 weeks', '3 months'].map((x) => `<option value="${x}" ${o.followUp === x ? 'selected' : ''}>${x || 'None needed'}</option>`).join('')}</select></label><span></span></div>
+      <div class="cl-act"><label class="cl-chk"><input type="checkbox" data-out="close" ${o.close ? 'checked' : ''}> Close the request</label><span class="spacer"></span><button class="btn btn-sm btn-primary" data-cl-save="out">${c.outcome ? 'Update outcome' : 'Record outcome'}</button></div>`;
+  }
+  const html = `<div class="card-title">Clinical tools ${n2Badge(c.observations?.[0]?.news2)} ${c.status === 'closed' ? '<span class="tag muted" style="margin-left:0">Closed</span>' : ''}<span class="tag muted" style="margin-left:auto">Prototype decision support</span></div>
+    <div class="cl-tabs">${CL_TABS.map(([k, l]) => `<button class="${t === k ? 'on' : ''}" data-cl-tab="${k}">${l}${k === 'rx' && c.prescriptions?.length ? ` <i>${c.prescriptions.length}</i>` : k === 'ref' && c.referrals?.length ? ` <i>${c.referrals.length}</i>` : k === 'fit' && c.fitNotes?.length ? ` <i>${c.fitNotes.length}</i>` : k === 'out' && c.outcome ? ' <i>✓</i>' : ''}</button>`).join('')}</div>
+    <div class="cl-body">${body}</div>
+    ${docs.length ? `<div class="cl-docs"><small>Issued for this request</small>${docs.map((x) => `<a href="/api/docs/${c.id}/${x.id}" target="_blank" rel="noopener">${esc(x.label)} <span class="dim">· ${timeAgo(x.at)} · Print ↗</span></a>`).join('')}</div>` : ''}`;
+  if (!patch(el, html) && !fresh) return;
+  bindClinical(c, d);
+  if (t === 'vitals') previewN2(d);
+}
+function warnHtml(w) {
+  return (w || []).map((x) => `<div class="cl-w ${x.level}">${x.level === 'block' ? '⛔' : '⚠️'} ${x.drug ? `<b>${esc(x.drug.split(' ')[0])}</b>: ` : ''}${esc(x.msg)}</div>`).join('');
+}
+let n2Timer = 0;
+function previewN2(d) {
+  clearTimeout(n2Timer);
+  n2Timer = setTimeout(async () => {
+    const box = $('#cl-n2'); if (!box) return;
+    const has = ['temp', 'hr', 'sbp', 'rr', 'spo2'].some((k) => d.obs[k] !== undefined && d.obs[k] !== '');
+    if (!has) { box.innerHTML = '<span class="dim">Enter readings to see a live NEWS2 score.</span>'; return; }
+    const n = await api('/api/news2', { json: d.obs });
+    box.innerHTML = `${n2Badge(n)} <span class="cl-n2-act">${esc(n.action)}</span>`;
+  }, 200);
+}
+let rxTimer = 0;
+function checkRx(c, d) {
+  clearTimeout(rxTimer);
+  rxTimer = setTimeout(async () => {
+    const r = await api(`/api/cases/${c.id}/rxcheck`, { json: { items: d.rx.items } });
+    const before = d.rx.warnings.length; d.rx.warnings = r.warnings; if (!r.warnings.length) d.rx.ok = false;
+    if (!!before !== !!r.warnings.length) renderClinical(c, true); else { const w = $('#cl-warn'); if (w) w.innerHTML = warnHtml(r.warnings); }
+  }, 250);
+}
+function bindClinical(c, d) {
+  const el = $('#d-clinical');
+  $$('[data-cl-tab]', el).forEach((b) => (b.onclick = () => { d.tab = b.dataset.clTab; renderClinical(c, true); }));
+  $$('[data-obs]', el).forEach((x) => (x.oninput = x.onchange = () => { d.obs[x.dataset.obs] = x.type === 'checkbox' ? x.checked : x.value; previewN2(d); }));
+  $$('[data-ref]', el).forEach((x) => (x.oninput = x.onchange = () => { d.ref[x.dataset.ref] = x.value; }));
+  $$('[data-fit]', el).forEach((x) => (x.oninput = x.onchange = () => { d.fit[x.dataset.fit] = x.type === 'checkbox' ? x.checked : x.value; }));
+  $$('[data-fitv]', el).forEach((b) => (b.onclick = () => { d.fit.fit = b.dataset.fitv; renderClinical(c, true); }));
+  $$('[data-adj]', el).forEach((x) => (x.onchange = () => { const k = x.dataset.adj; d.fit.adjustments = x.checked ? [...new Set([...d.fit.adjustments, k])] : d.fit.adjustments.filter((y) => y !== k); }));
+  $$('[data-out]', el).forEach((x) => (x.oninput = x.onchange = () => { d.out[x.dataset.out] = x.type === 'checkbox' ? x.checked : x.value; }));
+  const rxp = $('[data-rxp]', el); if (rxp) rxp.oninput = () => (d.rx.pharmacy = rxp.value);
+  $$('[data-rx]', el).forEach((x) => (x.oninput = () => { d.rx.items[+x.dataset.rx][x.dataset.k] = x.value; }));
+  $$('[data-rx-del]', el).forEach((b) => (b.onclick = () => { d.rx.items.splice(+b.dataset.rxDel, 1); renderClinical(c, true); checkRx(c, d); }));
+  const ack = $('#cl-ack', el); if (ack) ack.onchange = () => (d.rx.ok = ack.checked);
+  const add = () => {
+    const inp = $('#cl-drug'); const v = inp.value.trim(); if (!v) return; inp.value = '';
+    const f = FORM.formulary.find((x) => x.drug.toLowerCase() === v.toLowerCase());
+    d.rx.items.push(f ? { drug: f.drug, directions: f.directions, duration: f.duration, quantity: f.quantity } : { drug: v, directions: '', duration: '', quantity: '' });
+    renderClinical(c, true); checkRx(c, d); $('#cl-drug')?.focus();
+  };
+  const ab = $('[data-cl-add]', el); if (ab) { ab.onclick = add; $('#cl-drug').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }; $('#cl-drug').onchange = () => { if (FORM.formulary.some((x) => x.drug === $('#cl-drug').value)) add(); }; }
+  const ro = $('[data-cl-reopen]', el); if (ro) ro.onclick = async () => { await api(`/api/cases/${c.id}/reopen`, { json: {} }); toast({ title: 'Request reopened', icon: '↺' }); };
+  const save = $('[data-cl-save]', el);
+  if (save) save.onclick = async () => {
+    const kind = save.dataset.clSave; save.disabled = true;
+    try {
+      if (kind === 'obs') {
+        const o = await api(`/api/cases/${c.id}/obs`, { json: d.obs });
+        d.obs = { source: d.obs.source, avpu: 'A' }; d.ref.obs = obsText(o);
+        toast({ title: `Observations saved · NEWS2 ${o.news2.total}`, body: o.news2.action, icon: '🩺', kind: o.news2.total >= 5 ? 'emergency' : undefined });
+      } else if (kind === 'rx') {
+        if (d.rx.warnings.some((w) => w.level === 'block') && !d.rx.ok) { toast({ title: 'Review the allergy warning first', body: 'Tick the box to confirm, or change the medicine.', kind: 'emergency' }); save.disabled = false; return; }
+        if (d.rx.warnings.length && !d.rx.ok) { toast({ title: 'Please confirm you have reviewed the warnings', kind: 'emergency' }); save.disabled = false; return; }
+        const rx = await api(`/api/cases/${c.id}/prescriptions`, { json: { items: d.rx.items, pharmacy: d.rx.pharmacy, override: d.rx.ok } });
+        d.rx = { items: [], pharmacy: d.rx.pharmacy, ok: false, warnings: [] };
+        if (!d.out.outcome) d.out.outcome = 'prescription';
+        toast({ title: 'Prescription issued', body: `Sent to ${rx.pharmacy || 'the patient'} · open it to print`, icon: '💊' });
+      } else if (kind === 'ref') {
+        await api(`/api/cases/${c.id}/referrals`, { json: d.ref });
+        if (!d.out.outcome) d.out.outcome = 'referral';
+        toast({ title: `Referral sent to ${d.ref.specialty}`, icon: '📨' });
+      } else if (kind === 'fit') {
+        await api(`/api/cases/${c.id}/fitnote`, { json: d.fit });
+        toast({ title: 'Fit note issued', body: 'The patient can download it from their dashboard', icon: '📄' });
+      } else if (kind === 'out') {
+        if (!d.out.outcome) { toast({ title: 'Choose an outcome', kind: 'emergency' }); save.disabled = false; return; }
+        await api(`/api/cases/${c.id}/outcome`, { json: d.out });
+        toast({ title: d.out.close ? 'Outcome recorded and request closed' : 'Outcome recorded', icon: '✅' });
+      }
+      $('#d-clinical')._html = null;
+    } catch (e) { save.disabled = false; toast({ title: 'Could not save', body: e.message, kind: 'emergency' }); }
+  };
 }

@@ -314,6 +314,52 @@
   .tr-teams button.sugg::after { content: 'suggested'; margin-left: auto; font-size: 10px; text-transform: uppercase; color: var(--accent-strong); font-weight: 800; }
   .tr-sel, .tr-note { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); font: inherit; font-size: 14px; margin-top: 8px; }
   .tr-note { min-height: 64px; resize: vertical; }
+
+  /* clinical tools */
+  .cl-card .card-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-start}
+  .cl-chk input{width:auto!important;flex:none;margin:0;padding:0;accent-color:var(--accent)}
+  .cl-u input::-webkit-outer-spin-button,.cl-u input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.cl-u input{-moz-appearance:textfield}
+  .n2{display:inline-flex;gap:5px;align-items:center;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e8f7ef;color:#11643c;letter-spacing:0;text-transform:none}
+  .n2.warn{background:#fff3e0;color:#8a4b00}.n2.bad{background:#fde8e8;color:#a11d1d}
+  .cl-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 14px;overflow-x:auto}
+  .cl-tabs button{border:0;background:none;padding:9px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+  .cl-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+  .cl-tabs i{font-style:normal;font-size:11px;background:var(--line);border-radius:999px;padding:1px 6px;margin-left:3px}
+  .cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .cl-grid.two{grid-template-columns:1fr 1fr}
+  .cl-f{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:10px}
+  .cl-f input,.cl-f select,.cl-f textarea,.cl-add input,.cl-item-g input{font:inherit;font-size:14px;font-weight:500;color:var(--text);padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);width:100%;box-sizing:border-box}
+  .cl-f textarea{resize:vertical}
+  .cl-u{position:relative;display:block}.cl-u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:11.5px;color:var(--muted);pointer-events:none}
+  .cl-u input{padding-right:52px}
+  .cl-chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text);font-weight:500;cursor:pointer}
+  .cl-chks{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 12px}
+  .cl-n2{padding:10px 12px;border-radius:10px;background:var(--surface-2);margin:6px 0 10px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .cl-n2-act{color:var(--text)}
+  .cl-act{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:12.5px;flex-wrap:wrap}
+  .cl-tbl{width:100%;border-collapse:collapse;margin-top:14px;font-size:12.5px}
+  .cl-tbl th{text-align:left;color:var(--muted);font-weight:700;padding:6px 4px;border-bottom:1px solid var(--line)}
+  .cl-tbl td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .cl-allergy{padding:8px 12px;border-radius:9px;background:#fde8e8;color:#8f1c1c;font-size:13px;margin-bottom:10px}
+  .cl-allergy.ok{background:#e8f7ef;color:#11643c}
+  .cl-add{display:flex;gap:8px;margin-bottom:10px}
+  .cl-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+  .cl-item-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:14px}
+  .cl-item-h .x{border:0;background:none;cursor:pointer;color:var(--muted);font-size:14px}
+  .cl-item-g{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px}
+  .cl-item-g input{font-size:13px;padding:6px 8px}
+  .cl-w{padding:8px 11px;border-radius:9px;font-size:13px;margin-bottom:6px;background:#fff3e0;color:#7a4a00}
+  .cl-w.block{background:#fde8e8;color:#8f1c1c;border:1px solid #f3b4b4}
+  .cl-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+  .cl-seg button{border:0;background:none;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+  .cl-seg button.on{background:var(--accent);color:#fff}
+  .cl-done{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:13.5px}
+  .cl-done p{margin:6px 0}.cl-done .btn{margin-top:6px}
+  .cl-docs{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}
+  .cl-docs small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .cl-docs a{font-size:13.5px;color:var(--text);text-decoration:none;padding:7px 10px;border-radius:8px;background:var(--surface-2)}
+  .cl-docs a:hover{background:var(--line)}
+  .log-ic.clinical{background:#e6f4f1}
 </style>
 </head>
 <body>
@@ -352,6 +398,7 @@
           <section class="card" id="d-brief"></section>
           <section class="card research-card" id="d-research"></section>
           <section class="card notes-card" id="d-notes"></section>
+          <section class="card cl-card" id="d-clinical"></section>
           <section class="card" id="d-more"></section>
         </div>
         <div class="col">

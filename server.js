@@ -10,6 +10,7 @@ const { db, save, getCase, newCaseId, uid, patientKey, pid, logEvent } = await i
 const parallel = await import('./lib/parallel.js');
 const research = await import('./lib/research.js');
 const routing = await import('./lib/routing.js');
+const clinical = await import('./lib/clinical.js');
 const eleven = await import('./lib/eleven.js');
 const veed = await import('./lib/veed.js');
 const { publicUrlFor, candidateUrls } = await import('./lib/publish.js');
@@ -359,6 +360,10 @@ route('GET', '/api/me/:id', (req, res, { id }) => {
     media: (c.media || []).map((m) => ({ url: m.url, kind: m.kind, bodyPart: m.bodyPart })),
     replies: (c.replies || []).filter((r) => r.status === 'ready').map((r) => ({ id: r.id, text: r.text, videoUrl: r.dubbedVideoUrl || r.videoUrl, audioUrl: r.audioUrl, at: r.createdAt || r.at })),
     booked: c.booked || null,
+    prescriptions: (c.prescriptions || []).map((r) => ({ id: r.id, at: r.at, by: r.by, pharmacy: r.pharmacy, items: r.items, doc: `/api/docs/${c.id}/${r.id}` })),
+    referrals: (c.referrals || []).map((r) => ({ id: r.id, at: r.at, specialty: r.specialty, urgency: clinical.REFERRAL_URGENCY[r.urgency], doc: `/api/docs/${c.id}/${r.id}` })),
+    fitNotes: (c.fitNotes || []).map((f) => ({ id: f.id, at: f.at, from: f.from, to: f.to, fit: f.fit, doc: `/api/docs/${c.id}/${f.id}` })),
+    outcome: c.outcome ? { label: c.outcome.label, safetyNet: c.outcome.safetyNet, followUp: c.outcome.followUp, at: c.outcome.at } : null,
   });
   send(res, 200, {
     id, name: p.name, age: p.age, sex: p.sex, location: p.location,
@@ -642,6 +647,84 @@ route('POST', '/api/stt', async (req, res) => {
     const u = new URL(req.url, 'http://x');
     send(res, 200, { text: await eleven.stt(buf, req.headers['content-type'] || 'audio/webm', u.searchParams.get('lang') || undefined) });
   } catch (e) { send(res, 502, { error: e.message }); }
+});
+
+
+// ---------------------------------------------------------------- clinical tools (obs/NEWS2, prescribing, referrals, fit notes, outcome)
+const PRACTICE = { name: 'FirstLook Clinic', address: 'Shoreditch, London', phone: '020 7946 0000', ods: 'F00001' };
+const clip = (v, n = 400) => String(v ?? '').trim().slice(0, n);
+route('GET', '/api/formulary', (req, res) => send(res, 200, { formulary: clinical.FORMULARY, specialties: clinical.SPECIALTIES, urgency: clinical.REFERRAL_URGENCY, outcomes: clinical.OUTCOMES }));
+route('POST', '/api/news2', async (req, res) => send(res, 200, clinical.news2(await readJson(req))));
+route('POST', '/api/cases/:id/obs', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req);
+  const keys = ['rr', 'spo2', 'sbp', 'dbp', 'hr', 'temp', 'weight', 'height', 'glucose', 'peakflow'];
+  const o = { id: uid('ob_'), at: new Date().toISOString(), by: doctorProfile().name, source: b.source === 'home' ? 'home' : 'clinic', o2: !!b.o2, avpu: ['A', 'C', 'V', 'P', 'U'].includes(b.avpu) ? b.avpu : '' };
+  for (const k of keys) if (b[k] !== '' && b[k] !== undefined && b[k] !== null && !isNaN(+b[k])) o[k] = +b[k];
+  if (o.weight && o.height) o.bmi = Math.round((o.weight / (o.height / 100) ** 2) * 10) / 10;
+  o.news2 = clinical.news2(o);
+  (c.observations ||= []).unshift(o);
+  logEvent(c, 'clinical', `Observations recorded (${o.source}): NEWS2 ${o.news2.total}${o.news2.complete ? '' : ' (partial)'}, ${o.news2.risk} risk`);
+  if (o.news2.total >= 5) broadcast('notify', { caseId: c.id, title: `NEWS2 ${o.news2.total}: ${c.patient.name}`, body: o.news2.action, kind: 'emergency' });
+  touch(c); send(res, 200, o);
+});
+route('POST', '/api/cases/:id/prescriptions', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req);
+  const items = (b.items || []).filter((x) => x?.drug).slice(0, 8).map((x) => ({ drug: clip(x.drug, 120), directions: clip(x.directions, 200), duration: clip(x.duration, 40), quantity: clip(x.quantity, 40) }));
+  if (!items.length) return send(res, 400, { error: 'Add at least one medicine' });
+  const warnings = clinical.checkPrescription(items, c.intake || {});
+  if (warnings.length && !b.override) return send(res, 409, { error: 'Safety check needs review', warnings });
+  const rx = { id: uid('rx_'), kind: 'prescription', items, pharmacy: clip(b.pharmacy, 160), warnings, by: doctorProfile().name, at: new Date().toISOString(), status: 'issued' };
+  (c.prescriptions ||= []).unshift(rx);
+  logEvent(c, 'clinical', `Prescription issued: ${items.map((x) => x.drug).join(', ')}${warnings.length ? ` (${warnings.length} warning${warnings.length > 1 ? 's' : ''} acknowledged)` : ''}`);
+  touch(c); send(res, 200, rx);
+});
+route('POST', '/api/cases/:id/rxcheck', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req); send(res, 200, { warnings: clinical.checkPrescription((b.items || []).filter((x) => x?.drug), c.intake || {}) });
+});
+route('POST', '/api/cases/:id/referrals', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req);
+  if (!b.specialty || !b.reason) return send(res, 400, { error: 'Pick a specialty and give a reason' });
+  const urgency = clinical.REFERRAL_URGENCY[b.urgency] ? b.urgency : 'routine';
+  const r = { id: uid('rf_'), kind: 'referral', specialty: clip(b.specialty, 80), urgency, reason: clip(b.reason, 600), details: clip(b.details, 2000), obs: clip(b.obs, 600), question: clip(b.question, 400), by: doctorProfile().name, at: new Date().toISOString(), status: 'sent' };
+  (c.referrals ||= []).unshift(r);
+  logEvent(c, 'clinical', `Referral sent: ${r.specialty} (${clinical.REFERRAL_URGENCY[urgency]})`);
+  touch(c); send(res, 200, r);
+});
+route('POST', '/api/cases/:id/fitnote', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req);
+  if (!b.condition || !b.from || !b.to) return send(res, 400, { error: 'Condition and dates are needed' });
+  if (new Date(b.to) < new Date(b.from)) return send(res, 400, { error: 'The end date is before the start date' });
+  const f = { id: uid('fn_'), kind: 'fitnote', condition: clip(b.condition, 200), fit: b.fit === 'may_be_fit' ? 'may_be_fit' : 'not_fit', adjustments: (b.adjustments || []).filter((x) => ['phased', 'hours', 'duties', 'adaptations'].includes(x)), comments: clip(b.comments, 600), from: b.from, to: b.to, assessed: new Date().toISOString(), method: clip(b.method || 'remote consultation', 60), reassess: !!b.reassess, by: doctorProfile().name, at: new Date().toISOString() };
+  (c.fitNotes ||= []).unshift(f);
+  logEvent(c, 'clinical', `Fit note issued: ${f.fit === 'not_fit' ? 'not fit for work' : 'may be fit for work'} ${f.from} to ${f.to}`);
+  touch(c); send(res, 200, f);
+});
+route('POST', '/api/cases/:id/outcome', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req);
+  if (!clinical.OUTCOMES[b.outcome]) return send(res, 400, { error: 'Pick an outcome' });
+  c.outcome = { outcome: b.outcome, label: clinical.OUTCOMES[b.outcome], problem: clip(b.problem, 160), safetyNet: clip(b.safetyNet, 800), followUp: clip(b.followUp, 60), by: doctorProfile().name, at: new Date().toISOString() };
+  if (b.close) { c.status = 'closed'; c.closedAt = c.outcome.at; }
+  logEvent(c, 'clinical', `Outcome: ${c.outcome.label}${c.outcome.problem ? ` · ${c.outcome.problem}` : ''}${b.close ? ' · request closed' : ''}`);
+  touch(c); send(res, 200, c.outcome);
+});
+route('POST', '/api/cases/:id/reopen', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  c.status = c.replies?.length ? 'replied' : 'triaged'; delete c.closedAt;
+  logEvent(c, 'clinical', `Request reopened by ${doctorProfile().name}`);
+  touch(c); send(res, 200, { ok: true });
+});
+route('GET', '/api/docs/:caseId/:docId', (req, res, { caseId, docId }) => {
+  const c = getCase(caseId); if (!c) return send(res, 404, { error: 'No such case' });
+  const doc = [...(c.prescriptions || []), ...(c.referrals || []), ...(c.fitNotes || [])].find((d) => d.id === docId);
+  if (!doc) return send(res, 404, { error: 'No such document' });
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(clinical.renderDoc(c, doc, PRACTICE, doctorProfile()));
 });
 
 route('POST', '/api/reset', (req, res) => { db.cases = cfg().seed ? seedCases() : []; db.cases.forEach(refreshSuggestion); save(); broadcast('reset', {}); send(res, 200, { ok: true }); });

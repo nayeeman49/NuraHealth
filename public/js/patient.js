@@ -1051,8 +1051,11 @@ function initGuide() {
   $('#g-type').onclick = () => { if (G.on) switchToTyping(G.idx, 'Type your answer below, then press resume for the next question.'); };
   // typing anywhere in the form pauses Ava so she doesn't talk over you
   $('#self-form').addEventListener('keydown', (e) => { if (G.on && e.key.length === 1) pauseGuide('Paused while you type. Press resume to carry on with voice.', false); });
-  // try to start straight away; browsers may block sound until the first tap
-  setTimeout(() => runGuide(true), 400);
+  // Ava stays quiet until the patient chooses to turn the voice on
+  setPhase('idle');
+  $('#guide').classList.add('ready');
+  $('#g-toggle').textContent = '🔊 Start voice questions';
+  setGuideText('Want Ava to read the questions out?', 'Tap the button and she’ll ask each one out loud. Or just type below.');
 }
 
 function setPhase(p) { $('#guide').dataset.phase = p; }
@@ -1066,11 +1069,12 @@ function markCurrent(k, cls = 'current') {
 async function runGuide(auto = false) {
   const t = ++G.token;
   G.on = true;
+  $('#guide').classList.remove('ready');
   $('#g-toggle').textContent = '⏸ Pause';
   if (!G.started) {
     G.started = true;
     const ok = await gSpeak(`Hi ${firstName(S.patient?.name) || 'there'}, I'm Ava. I'll ask you a few quick questions for your doctor. Just answer out loud after each one, or say skip if you're not sure.`, t, 'Hello');
-    if (ok === 'blocked') { G.started = false; G.on = false; setPhase('idle'); $('#g-toggle').textContent = '▶ Start'; setGuideText('Ava will ask you each question', 'Press start and answer out loud. Say “skip” if you don’t know.'); return; }
+    if (ok === 'blocked') { G.started = false; G.on = false; setPhase('idle'); $('#guide').classList.add('ready'); $('#g-toggle').textContent = '🔊 Start voice questions'; setGuideText('Ava will ask you each question', 'Press start and answer out loud. Say “skip” if you don’t know.'); return; }
     if (t !== G.token) return;
   }
   // resume from the first unanswered question at or after the current one

@@ -214,6 +214,8 @@
   /* guided voice questions */
   .guide { display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; margin-top: 14px; padding: 16px 18px; border-radius: 20px; color: #fff; background: radial-gradient(400px 200px at 0% 0%, rgba(94,230,207,.35), transparent 60%), linear-gradient(120deg, #0c1a2b, #1b1f4a); box-shadow: 0 18px 40px -20px rgba(27,31,74,.8); }
   .guide.hidden { display: none; }
+  .guide.ready .g-main-btn { background: #5ee6cf; color: #0b1018; font-weight: 800; padding: 13px 20px; box-shadow: 0 0 0 0 rgba(94,230,207,.6); animation: readyPulse 2s ease-out infinite; }
+  @keyframes readyPulse { 0% { box-shadow: 0 0 0 0 rgba(94,230,207,.55); } 70% { box-shadow: 0 0 0 14px rgba(94,230,207,0); } 100% { box-shadow: 0 0 0 0 rgba(94,230,207,0); } }
   .g-orb { position: relative; width: 56px; height: 56px; display: grid; place-items: center; }
   .g-orb span { position: relative; z-index: 2; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: linear-gradient(135deg, #5bc8b5, #6d6afe); border: 2px solid rgba(255,255,255,.8); }
   .g-orb i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(94,230,207,.0); }

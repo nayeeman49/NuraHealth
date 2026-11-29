@@ -37,6 +37,12 @@ function showFind(notFound = false) {
 
 function stepsFor(c) {
   const replied = c.replies.length > 0 || c.status === 'replied';
+  if (c.status === 'closed' && c.outcome) return [
+    { done: true, t: 'Request sent', s: new Date(c.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) },
+    { done: true, t: 'Checked', s: 'Against NHS guidance' },
+    { done: true, t: 'Seen by a clinician', s: c.with?.name || 'Your GP' },
+    { done: true, t: 'Completed', s: c.outcome.label },
+  ];
   return [
     { done: true, t: 'Request sent', s: new Date(c.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) },
     { done: !!c.urgency, now: !c.urgency, t: 'Checked', s: c.urgency ? 'Against NHS guidance' : 'In progress' },
@@ -58,9 +64,9 @@ function render() {
       <div class="card-title">${['replied', 'closed'].includes(active.status) ? 'Latest request' : 'Your current request'} <span class="tag dim">${active.id}</span></div>
       <div class="active-h"><div style="flex:1"><h2>${esc(active.complaint || 'Your symptoms')}</h2><div class="sub">Sent ${timeAgo(active.createdAt)}${active.intake.severity !== undefined ? ` · you rated it ${active.intake.severity}/10` : ''}</div></div>
         ${active.urgency ? `<span class="urg-badge" style="--c:var(--${active.urgency})">${URGENCY[active.urgency].label}</span>` : ''}</div>
-      ${active.urgency === 'emergency' ? `<div class="priority" style="--c:var(--emergency);margin-top:14px"><b>Please don't wait</b> Call 999 or go to A&E now. <a href="tel:999">Call 999</a></div>` : active.urgency ? `<p class="muted" style="margin:10px 0 0;font-size:14px">${PATIENT_URGENCY[active.urgency]}.</p>` : ''}
+      ${active.urgency === 'emergency' ? `<div class="priority" style="--c:var(--emergency);margin-top:14px"><b>Please don't wait</b> Call 999 or go to A&E now. <a href="tel:999">Call 999</a></div>` : active.urgency && active.status !== 'closed' ? `<p class="muted" style="margin:10px 0 0;font-size:14px">${PATIENT_URGENCY[active.urgency]}.</p>` : ''}
       <div class="track"><div class="ln"><i style="width:${((done - 1) / 3) * 100}%"></i></div>${st.map((x, k) => `<div class="tst ${x.done ? 'done' : ''} ${x.now && !x.done ? 'now' : ''}"><div class="b">${x.done ? '✓' : k + 1}</div><b>${esc(x.t)}</b><span>${esc(x.s)}</span></div>`).join('')}</div>
-      ${active.with ? `<div class="with"><div class="ic">${active.with.icon || '🩺'}</div><div><b>${esc(active.with.name || active.with.team)} is looking after this</b><span>${esc([...new Set([active.with.role, active.with.team].filter(Boolean))].join(' · '))}${active.with.sla ? ` · usually ${esc(active.with.sla.toLowerCase())}` : ''}</span></div></div>`
+      ${active.status === 'closed' && active.outcome ? `<div class="with"><div class="ic">✅</div><div><b>${esc(active.outcome.label)}</b><span>This request is complete${active.outcome.followUp ? `. Follow-up in ${esc(active.outcome.followUp)}` : ''}. See your documents below.</span></div></div>` : active.with ? `<div class="with"><div class="ic">${active.with.icon || '🩺'}</div><div><b>${esc(active.with.name || active.with.team)} is looking after this</b><span>${esc([...new Set([active.with.role, active.with.team].filter(Boolean))].join(' · '))}${active.with.sla ? ` · usually ${esc(active.with.sla.toLowerCase())}` : ''}</span></div></div>`
         : `<div class="with"><div class="ic">📋</div><div><b>Our care team is choosing the right person</b><span>That might be a GP, nurse, pharmacist, physio or another specialist. We'll update this page.</span></div></div>`}
       ${active.media.length ? `<div style="display:flex;gap:6px;margin-top:14px">${active.media.map((m) => (m.kind === 'video' ? `<video src="${m.url}" muted autoplay loop playsinline style="width:58px;height:58px;border-radius:12px;object-fit:cover"></video>` : `<img src="${m.url}" style="width:58px;height:58px;border-radius:12px;object-fit:cover" alt="">`)).join('')}</div>` : ''}
     </section>`;
@@ -74,8 +80,9 @@ function render() {
         <section class="card fade-up" style="--d:1"><div class="card-title">Messages from your care team ${messages.length ? `<span class="tag">${messages.length}</span>` : ''}</div>
           ${messages.length ? messages.map((r, k) => `<div class="msg">${r.videoUrl ? `<video src="${r.videoUrl}" controls playsinline preload="metadata"></video>` : r.audioUrl ? `<audio src="${r.audioUrl}" controls style="width:100%"></audio>` : ''}<p>${esc(r.text)}</p><small>About: ${esc(r.complaint || 'your request')}${r.at ? ` · ${timeAgo(r.at)}` : ''}${k === 0 ? '<span class="badge-new">Latest</span>' : ''}</small></div>`).join('') : '<div class="dim" style="font-size:14px">No messages yet. If your clinician wants to tell you anything before your appointment, it will appear here.</div>'}
         </section>
+        ${docsHtml()}
         <section class="card fade-up" style="--d:2"><div class="card-title">All my requests</div>
-          ${M.cases.map((c) => `<div class="past"><time>${new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</time><div><b>${esc(c.complaint || 'Request')}</b><span>${c.with ? `${esc(c.with.icon || '')} ${esc(c.with.name || c.with.team)}` : c.status === 'intake' ? 'Not finished' : 'Waiting for the care team'}${c.replies.length ? ' · reply sent' : ''}</span></div>${c.urgency ? `<span class="urg-badge" style="--c:var(--${c.urgency})">${URGENCY[c.urgency].label}</span>` : '<span class="pill">Pending</span>'}</div>`).join('')}
+          ${M.cases.map((c) => `<div class="past"><time>${new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</time><div><b>${esc(c.complaint || 'Request')}</b><span>${c.status === 'closed' ? `✅ ${esc(c.outcome?.label || 'Completed')}` : c.with ? `${esc(c.with.icon || '')} ${esc(c.with.name || c.with.team)}` : c.status === 'intake' ? 'Not finished' : 'Waiting for the care team'}${c.replies.length ? ' · reply sent' : ''}</span></div>${c.urgency ? `<span class="urg-badge" style="--c:var(--${c.urgency})">${URGENCY[c.urgency].label}</span>` : '<span class="pill">Pending</span>'}</div>`).join('')}
         </section>
       </div>
       <div class="col">
@@ -103,4 +110,19 @@ function render() {
     try { await api(`/api/cases/${M.cases[0].id}`, { method: 'PATCH', json: { contact: { phone, email } } }); toast({ title: 'Contact details saved', icon: '✓' }); }
     catch (e) { toast({ title: 'Save failed', body: e.message, kind: 'emergency' }); }
   };
+}
+
+function docsHtml() {
+  const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const rows = M.cases.flatMap((c) => [
+    ...(c.prescriptions || []).map((r) => ({ at: r.at, icon: '💊', t: 'Prescription', s: r.items.map((x) => `${x.drug}: ${x.directions}`).join(' · '), extra: r.pharmacy ? `Collect from ${r.pharmacy}` : 'Ask your pharmacy for it', doc: r.doc })),
+    ...(c.referrals || []).map((r) => ({ at: r.at, icon: '📨', t: `Referral to ${r.specialty}`, s: r.urgency, extra: 'The hospital or service will contact you with an appointment.', doc: r.doc })),
+    ...(c.fitNotes || []).map((f) => ({ at: f.at, icon: '📄', t: 'Fit note', s: `${f.fit === 'not_fit' ? 'Not fit for work' : 'May be fit for work with changes'}, ${fmt(f.from)} to ${fmt(f.to)}`, extra: 'Download and give it to your employer.', doc: f.doc })),
+  ]).sort((a, b) => b.at.localeCompare(a.at));
+  const outcomes = M.cases.filter((c) => c.outcome);
+  if (!rows.length && !outcomes.length) return '';
+  return `<section class="card fade-up" style="--d:2"><div class="card-title">Prescriptions &amp; documents ${rows.length ? `<span class="tag">${rows.length}</span>` : ''}</div>
+    ${rows.map((r) => `<div class="past"><time>${fmt(r.at)}</time><div><b>${r.icon} ${esc(r.t)}</b><span>${esc(r.s)}</span><span class="dim">${esc(r.extra)}</span></div><a class="btn btn-sm" href="${esc(r.doc)}" target="_blank" rel="noopener">Open</a></div>`).join('')}
+    ${outcomes.map((c) => c.outcome.safetyNet ? `<div class="msg" style="margin-top:10px"><p><b>Your clinician's advice about ${esc(c.complaint || 'your request')}</b></p><p>${esc(c.outcome.safetyNet)}</p><small>${c.outcome.followUp ? `Follow-up in ${esc(c.outcome.followUp)} · ` : ''}${timeAgo(c.outcome.at)}</small></div>` : '').join('')}
+  </section>`;
 }
