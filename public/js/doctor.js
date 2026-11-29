@@ -861,6 +861,20 @@ function renderAppts(el, pid, c) {
       btn.disabled = false;
     };
     el.querySelector('[data-hist]').onclick = async (e) => {
+      if (e.target.closest('[data-hmore]')) { AP.showAll = { ...(AP.showAll || {}), [pid]: !AP.showAll?.[pid] }; renderApptList(el, pid); return; }
+      const hc = e.target.closest('[data-hclear]');
+      if (hc) {
+        if (!hc.dataset.armed) { hc.dataset.armed = '1'; hc.textContent = 'Click again to clear'; hc.classList.add('armed'); setTimeout(() => { if (hc.isConnected) { delete hc.dataset.armed; hc.textContent = 'Clear history'; hc.classList.remove('armed'); } }, 3000); return; }
+        hc.disabled = true;
+        try { AP.cache[pid] = await api(`/api/patients/${encodeURIComponent(pid)}/history/clear`, { json: {} }); renderApptList(el, pid); toast({ title: 'History cleared', body: 'Past entries are hidden. Requests and clinical records are kept.', icon: '🧹' }); }
+        catch (err) { toast({ title: 'Could not clear', body: err.message, kind: 'emergency' }); hc.disabled = false; }
+        return;
+      }
+      if (e.target.closest('[data-hrestore]')) {
+        try { AP.cache[pid] = await api(`/api/patients/${encodeURIComponent(pid)}/history/clear`, { json: { undo: true } }); renderApptList(el, pid); toast({ title: 'History restored', icon: '↺' }); }
+        catch (err) { toast({ title: 'Could not restore', body: err.message, kind: 'emergency' }); }
+        return;
+      }
       const b = e.target.closest('[data-st]'); if (!b) return;
       b.disabled = true;
       try { AP.cache[pid] = await api(`/api/patients/${encodeURIComponent(pid)}/appointments/${b.dataset.id}`, { json: { status: b.dataset.st } }); renderApptList(el, pid); }
@@ -886,7 +900,10 @@ function renderApptList(el, pid) {
       : `<span class="appt-st ${a.status}">${{ booked: 'Booked', completed: 'Done', cancelled: 'Cancelled', missed: 'Missed' }[a.status] || a.status}</span>`;
     return `<div class="appt-row"><span class="when">${esc(fmtAppt(a.at))}</span><span class="what"><b>${MODE_IC[a.mode] || ''} ${MODE_LABEL[a.mode] || 'Appointment'} · ${a.duration} min</b><span>${esc(a.reason || '—')}${a.by ? ' · ' + esc(a.by) : ''}</span></span>${acts}</div>`;
   };
-  patch(el.querySelector('[data-hist]'), `${upcoming.length ? `<h4>Upcoming</h4>${upcoming.map(row).join('')}` : ''}<h4>History</h4>${past.length ? past.map(row).join('') : '<div class="dim" style="font-size:13px">No previous appointments.</div>'}`);
+  const all = !!AP.showAll?.[pid], LIMIT = 5, shown = all ? past : past.slice(0, LIMIT);
+  const histHead = `<h4 class="hist-h">History${past.length ? ` <span class="dim">${past.length}</span>` : ''}<span class="spacer"></span>${data.hidden ? `<button class="linkbtn" data-hrestore title="Show entries hidden on ${esc(fmtAppt(data.clearedAt))}">Restore ${data.hidden} hidden</button>` : ''}${past.length ? '<button class="linkbtn" data-hclear>Clear history</button>' : ''}</h4>`;
+  const more = past.length > LIMIT ? `<button class="linkbtn more" data-hmore>${all ? 'Show less' : `Show all ${past.length}`}</button>` : '';
+  patch(el.querySelector('[data-hist]'), `${upcoming.length ? `<h4>Upcoming</h4>${upcoming.map(row).join('')}` : ''}${histHead}${past.length ? shown.map(row).join('') + more : `<div class="dim" style="font-size:13px">${data.hidden ? 'History cleared.' : 'No previous appointments.'}</div>`}`);
 }
 
 // ============================================================ clinical tools: vitals + NEWS2, prescribing, referrals, fit notes, outcome

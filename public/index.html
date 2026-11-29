@@ -216,7 +216,7 @@
     if (!name) return;
     localStorage.setItem('fl_gp_name', name);
     try { await fetch('/api/doctor/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, ...(title ? { title } : {}) }) }); } catch {}
-    location.href = '/doctor';
+    location.href = '/gp.html';
   });
 
   // --- tabs
@@ -245,7 +245,7 @@
   $('#demo-both').onclick = (e) => {
     e.preventDefault();
     const w = Math.floor(screen.availWidth / 2), h = screen.availHeight;
-    window.open('/doctor', 'fl_doctor', `left=${w},top=0,width=${w},height=${h}`);
+    window.open('/gp.html#triage', 'fl_doctor', `left=${w},top=0,width=${w},height=${h}`);
     location.href = '/patient?demo=1';
   };
 

@@ -542,8 +542,23 @@ function appointmentsFor(id) {
     id: c.id, kind: 'checkin', at: c.createdAt, caseId: c.id, slot: c.patient?.appointment || '',
     reason: c.intake?.chief_complaint || '', urgency: c.emergencyFlag ? 'emergency' : c.triage?.urgency || null, status: 'completed',
   }));
-  return { modes: APPT_MODES, items: [...booked, ...checkins].sort((a, b) => new Date(b.at) - new Date(a.at)) };
+  const all = [...booked, ...checkins].sort((a, b) => new Date(b.at) - new Date(a.at));
+  // "Clear history" hides past entries from the list; the clinical records themselves are kept.
+  const cleared = db.patients[id]?.historyClearedAt;
+  const now = Date.now() - 30 * 60000;
+  const isUpcoming = (a) => a.kind === 'booked' && a.status === 'booked' && new Date(a.at).getTime() >= now;
+  const items = cleared ? all.filter((a) => isUpcoming(a) || new Date(a.at) > new Date(cleared)) : all;
+  return { modes: APPT_MODES, items, clearedAt: cleared || null, hidden: all.length - items.length };
 }
+route('POST', '/api/patients/:id/history/clear', async (req, res, { id }) => {
+  id = decodeURIComponent(id);
+  const b = await readJson(req);
+  const cur = db.patients[id] || {};
+  if (b.undo) delete cur.historyClearedAt; else cur.historyClearedAt = new Date().toISOString();
+  db.patients[id] = cur; save();
+  broadcast('patient', { id });
+  send(res, 200, appointmentsFor(id));
+});
 route('GET', '/api/patients/:id/appointments', (req, res, { id }) => send(res, 200, appointmentsFor(decodeURIComponent(id))));
 route('POST', '/api/patients/:id/appointments', async (req, res, { id }) => {
   id = decodeURIComponent(id);
