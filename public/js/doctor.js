@@ -22,10 +22,12 @@ async function init() {
   $('#psearch-in').oninput = (e) => { D.psearch = e.target.value.toLowerCase(); renderPatients(); };
   $('#sys').onclick = runCheck;
   const fromHash = location.hash.slice(1);
-  if (fromHash && D.cases.some((c) => c.id === fromHash)) select(fromHash);
+  if (fromHash.startsWith('patient=')) openProfile(decodeURIComponent(fromHash.slice(8)));
+  else if (fromHash && D.cases.some((c) => c.id === fromHash)) select(fromHash);
   else { const first = sorted().find((c) => !c.seed && isOpen(c)) || sorted()[0]; if (first) select(first.id); }
   renderList();
-  events({ case: onCase, notify: onNotify, patient: (x) => { refreshPatients(); if (x?.id) reloadAppts(x.id); }, reset: () => location.reload() });
+  loadTeams().then(renderList);
+  events({ staff: () => loadTeams(), case: onCase, notify: onNotify, patient: (x) => { refreshPatients(); if (x?.id) reloadAppts(x.id); }, reset: () => location.reload() });
   if ('Notification' in window && Notification.permission === 'default') document.addEventListener('click', () => Notification.requestPermission(), { once: true });
 }
 
@@ -46,6 +48,10 @@ function renderMe() {
 
 // ============================================================ queue
 const isOpen = (c) => !['replied', 'closed'].includes(c.status);
+const normName = (n) => String(n || '').toLowerCase().replace(/^dr\.?\s+/, '').trim();
+const isMine = (c) => !!c.assignment?.staffName && normName(c.assignment.staffName) === normName(D.doctor?.name);
+const TEAMS_CACHE = { teams: {}, staff: [], loads: {} };
+async function loadTeams() { try { Object.assign(TEAMS_CACHE, await api('/api/staff')); } catch {} }
 const isLive = (c) => c.status === 'intake' && Date.now() - new Date(c.updatedAt || c.createdAt).getTime() < 90000;
 const isStale = (c) => c.status === 'intake' && !isLive(c);
 const apptTime = (c) => (c.patient?.appointment || '').replace(/^(Today|Tomorrow),\s*/, '') || '–';
@@ -61,7 +67,7 @@ function sorted() {
 function renderList() {
   if (D.view === 'patients') return renderPatients();
   const all = sorted();
-  const list = all.filter((c) => D.filter === 'all' || (D.filter === 'open' ? isOpen(c) : !isOpen(c)));
+  const list = all.filter((c) => D.filter === 'all' || (D.filter === 'mine' ? isMine(c) && isOpen(c) : D.filter === 'open' ? isOpen(c) : !isOpen(c)));
   const waiting = all.filter(isOpen).length, live = all.filter(isLive).length;
   $('#q-sub').textContent = `${waiting} waiting${live ? ` · ${live} talking to Ava now` : ''}`;
   const html = list.map((c) => {
@@ -73,7 +79,7 @@ function renderList() {
     return `<button class="q-item ${D.selected === c.id ? 'on' : ''} ${D.fresh.has(c.id) ? 'fresh' : ''}" data-id="${c.id}">
       <span class="q-time">${esc(apptTime(c))}</span>
       <span style="min-width:0"><div class="q-name">${esc(c.patient.name)}<span>${esc(c.patient.age)}${c.patient.sex ? ' ' + esc(c.patient.sex[0].toUpperCase()) : ''}</span></div>
-      <div class="q-cc">${esc(c.intake?.chief_complaint || (isLive(c) ? 'Talking to Ava…' : isStale(c) ? 'Call ended early' : '—'))}</div></span>
+      <div class="q-cc">${esc(c.intake?.chief_complaint || (isLive(c) ? 'Talking to Ava…' : isStale(c) ? 'Call ended early' : '—'))}</div>${c.assignment ? `<div class="q-asg">${TEAMS_CACHE.teams[c.assignment.team]?.icon || '→'} ${isMine(c) ? 'You' : esc(c.assignment.staffName || c.assignment.teamLabel)}</div>` : ''}</span>
       <span class="q-state">${state}</span></button>`;
   }).join('') || `<div class="empty">${D.filter === 'open' ? 'All caught up ✨' : 'Nothing here yet.'}</div>`;
   if (patch($('#q-list'), html)) $$('#q-list .q-item').forEach((b) => (b.onclick = () => select(b.dataset.id)));
@@ -141,6 +147,7 @@ function renderDetail(fresh = false) {
     <div class="pav">${esc(p.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</div>
     <div><h1 class="name-link" data-profile="${esc(pidOf(c))}" title="Open patient profile">${esc(p.name)}</h1><div class="meta"><a href="#" data-profile="${esc(pidOf(c))}">Patient profile →</a> · ${esc(p.age)} · ${esc(p.sex)}${p.languageName && p.language !== 'en' ? ` · speaks ${esc(p.languageName)}` : ''} · ${p.appointment ? `Appointment ${esc(p.appointment.toLowerCase())}` : 'No appointment set'}${c.contact?.phone ? ` · <a href="tel:${esc(c.contact.phone.replace(/[^\d+]/g, ''))}" title="Call the patient">📞 ${esc(c.contact.phone)}</a>` : ' · <span class="dim">no phone yet</span>'}${c.contact?.email ? ` · <a href="mailto:${esc(c.contact.email)}">✉️ ${esc(c.contact.email)}</a>` : ''}</div></div>
     <div class="spacer"></div>
+    ${c.status !== 'intake' ? `${c.assignment ? `<span class="asg" title="${esc(c.assignment.teamLabel)}">${TEAMS_CACHE.teams[c.assignment.team]?.icon || '→'} ${isMine(c) ? 'Assigned to you' : `With ${esc(c.assignment.staffName || c.assignment.teamLabel)}`}</span>` : '<span class="asg none">Not assigned</span>'}<button class="btn btn-sm" data-transfer>⇄ Transfer</button>` : ''}
     ${live ? '<span class="pill live"><span class="dot"></span>Talking to Ava</span>' : c.status === 'replied' ? '<span class="pill ok"><span class="dot"></span>Message sent</span>' : u ? `<span class="urg-badge urg-${u}">${URGENCY[u].label}</span>` : ''}
   </div>`);
 
@@ -148,6 +155,7 @@ function renderDetail(fresh = false) {
     ? `<div class="banner"><span class="dot"></span><div style="flex:1"><b>Ava is talking to ${esc(firstName(p.name))} right now.</b> <span class="muted">Notes fill in below as they speak.</span></div><button class="btn btn-sm" data-force>Submit now</button></div>`
     : stale ? `<div class="banner stopped"><span class="dot"></span><div style="flex:1"><b>The call ended before Ava finished.</b> <span class="muted">${i.chief_complaint ? 'Submit what she captured to run triage.' : 'Nothing was captured.'}</span></div>${i.chief_complaint ? '<button class="btn btn-sm btn-primary" data-force>Submit &amp; triage</button>' : ''}</div>` : '';
   $$('#d-head [data-profile]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openProfile(a.dataset.profile); }));
+  const tb = $('#d-head [data-transfer]'); if (tb) tb.onclick = () => openTransfer(c);
   if (patch($('#d-live'), banner)) $('#d-live [data-force]')?.addEventListener('click', (e) => { e.target.disabled = true; forceSubmit(c.id); });
 
   // --- brief
@@ -170,10 +178,110 @@ function renderDetail(fresh = false) {
   if (briefChanged) $$('#d-brief .g').forEach((g) => (g.onclick = () => lightbox(g.dataset.src, g.dataset.kind)));
 
   renderNotes(c);
+  renderResearch(c);
   renderMore(c);
   renderTriage(c);
   renderComposer(c);
   renderAppts($('#d-appts'), pidOf(c), c);
+}
+
+
+// ============================================================ research brief (Parallel Search + Extract + Responses + Task)
+const RS_ICON = { search: '🔎', extract: '📄', quick: '⚡', deep: '🧠' };
+const ul = (arr) => (arr?.length ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="dim" style="font-size:13px">—</div>');
+const srcLinks = (arr) => (arr?.length ? `<div class="rs-src">${[...new Map(arr.map((x) => [x.url, x])).values()].slice(0, 10).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.url)}">${esc(hostOf(x.url))} · ${esc((x.title || '').slice(0, 48))}</a>`).join('')}</div>` : '');
+const lkClass = (l) => (l === 'most likely' ? 'most' : l === 'must not miss' ? 'mnm' : '');
+function addToMessage(text) {
+  const ta = $('#reply-text'); if (!ta) return;
+  ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + text;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta.focus();
+  toast({ title: 'Added to your message', icon: '✓' });
+}
+function renderResearch(c) {
+  const el = $('#d-research'); if (!el) return;
+  const r = c.research || {};
+  const live = isLive(c);
+  const badge = r.source ? `<span class="tag src-badge ${r.source !== 'parallel' ? 'demo' : ''}">${r.source === 'parallel' ? 'Parallel' : 'demo data'}</span>` : '<span class="tag src-badge">Parallel</span>';
+  let body;
+  if (!r.status) {
+    body = `<div class="rs-empty"><div style="font-size:26px">🔬</div><b>Research what the patient told Ava</b>
+      <p>Searches NHS, NICE CKS and BNF, reads the guidance and summarises likely causes, red flags, questions to ask and a plan, with sources.</p>
+      ${live || c.status === 'intake' ? '<div class="dim" style="font-size:13px">Starts automatically once the notes are submitted.</div>' : '<button class="btn btn-primary btn-sm" data-rs-run>Run research</button>'}</div>`;
+  } else {
+    const q = r.quick, dp = r.deep, ex = r.extracts || [];
+    const steps = (r.steps || []).filter((s) => s.status !== 'skipped');
+    const stepsHtml = steps.length ? `<div class="rs-steps">${steps.map((s) => `<span class="rs-step ${s.status}" title="${esc(s.error || '')}">${s.status === 'running' ? '<span class="spinner"></span>' : s.status === 'done' ? '✓' : s.status === 'error' ? '!' : RS_ICON[s.id]} ${esc(s.label)}${s.ms ? ` · ${(s.ms / 1000).toFixed(0)}s` : ''}</span>`).join('')}</div>` : '';
+    const counts = { overview: '', plan: '', deep: dp ? '' : r.status === 'running' ? '…' : '', sources: [...(q?.citations || []), ...ex, ...Object.values(dp?.basis || {}).flatMap((b) => b.citations)].length || '' };
+    const tabs = [['overview', 'Overview'], ['plan', 'Plan'], ['deep', 'Deep research'], ['sources', 'Sources']];
+    const tab = D.rtab || 'overview';
+    let inner = '';
+    if (tab === 'overview') {
+      inner = q ? `<p class="rs-sum">${esc(q.summary || '')}</p>
+        ${q.differentials?.length ? `<div class="rs-list" style="margin-bottom:6px"><small>Possible causes</small></div><div class="rs-dd">${q.differentials.map((x) => `<div><b>${esc(x.condition)}</b><span class="lk ${lkClass(x.likelihood)}">${esc(x.likelihood)}</span><span class="why">${esc(x.why)}</span></div>`).join('')}</div>` : ''}
+        <div class="rs-cols"><div class="rs-list bad"><small>⚠ Red flags to rule out</small>${ul(q.red_flags_to_check)}</div><div class="rs-list"><small>❓ Still worth asking</small>${ul(q.questions_to_ask)}</div></div>`
+        : '<div class="skeleton" style="height:20px"></div><div class="skeleton" style="width:85%"></div><div class="skeleton" style="width:70%"></div><div class="skeleton" style="height:46px;margin-top:14px"></div><div class="skeleton" style="height:46px"></div>';
+    } else if (tab === 'plan') {
+      inner = q ? `<div class="rs-cols"><div class="rs-list"><small>🩺 Examine</small>${ul(q.examination)}</div><div class="rs-list"><small>💊 Management (NICE CKS)</small>${ul(q.management)}</div></div>
+        <div class="rs-list" style="margin-top:14px"><small>🛟 Safety-netting</small>${ul(q.safety_netting)}</div>
+        ${q.patient_explainer ? `<div class="rs-explain"><span style="font-size:18px">💬</span><p>${esc(q.patient_explainer)}</p><button class="btn btn-sm" data-rs-msg>Add to message</button></div>` : ''}`
+        : '<div class="skeleton"></div><div class="skeleton" style="width:80%"></div>';
+    } else if (tab === 'deep') {
+      const b = dp?.basis || {};
+      const conf = (k) => (b[k]?.confidence ? `<span class="conf ${b[k].confidence}">${esc(b[k].confidence)} confidence</span>` : '');
+      inner = dp ? `<div class="rs-deep"><div class="rs-list"><small>Evidence summary ${conf('evidence_summary')}</small></div><p>${esc(dp.evidence_summary || '')}</p>
+          <div class="rs-cols"><div class="rs-list"><small>Guideline recommendations ${conf('guideline_recommendations')}</small>${ul(dp.guideline_recommendations)}</div>
+          <div class="rs-list"><small>When to refer ${conf('referral_criteria')}</small>${ul(dp.referral_criteria)}</div></div>
+          <div class="rs-list" style="margin-top:14px"><small>Medication &amp; allergy checks ${conf('medication_considerations')}</small>${ul(dp.medication_considerations)}</div></div>`
+        : r.steps?.find((s) => s.id === 'deep')?.status === 'error' ? `<div class="muted" style="font-size:14px">Deep research didn't finish: ${esc(r.steps.find((s) => s.id === 'deep').error || '')}</div>`
+        : `<div class="muted" style="font-size:14px"><span class="spinner"></span>&nbsp; Parallel's Task API is researching this case in depth. It usually takes about a minute; you can keep working.</div><div class="skeleton" style="margin-top:14px"></div><div class="skeleton" style="width:80%"></div>`;
+    } else {
+      inner = `${ex.length ? `<div class="rs-list"><small>From the guidance · Extract API</small></div>${ex.map((x) => `<div class="rs-ext"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>${ul(x.points)}</div>`).join('')}` : ''}
+        ${q?.citations?.length ? `<div class="rs-list" style="margin-top:12px"><small>Summary sources · Responses API</small></div>${srcLinks(q.citations)}` : ''}
+        ${dp?.basis ? `<div class="rs-list" style="margin-top:12px"><small>Deep research sources · Task API</small></div>${srcLinks(Object.values(dp.basis).flatMap((x) => x.citations))}` : ''}
+        ${!ex.length && !q?.citations?.length && !dp?.basis ? '<div class="dim" style="font-size:13px">Sources appear as each step finishes.</div>' : ''}`;
+    }
+    body = `${stepsHtml}<div class="rs-tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-rt="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ''}</button>`).join('')}</div>
+      <div class="rs-body">${inner}</div>
+      ${q?.demo || r.error ? `<div class="disclaimer" style="color:var(--urgent)">${r.error ? esc(r.error) : 'Live summary failed, showing a demo brief.'}</div>` : ''}
+      <div class="rs-foot"><span>${esc(r.disclaimer || 'Decision support only.')}</span><span class="spacer"></span>${r.status === 'running' ? '<span><span class="spinner"></span> researching…</span>' : `<button class="btn btn-ghost btn-sm" data-rs-run>↻ Refresh</button>`}</div>`;
+  }
+  if (patch(el, `<div class="card-title">Research brief ${badge}</div>${body}`)) {
+    $$('#d-research [data-rt]').forEach((b) => (b.onclick = () => { D.rtab = b.dataset.rt; renderResearch(D.cases.find((x) => x.id === D.selected) || c); }));
+    const run = el.querySelector('[data-rs-run]');
+    if (run) run.onclick = async () => { run.disabled = true; try { await api(`/api/cases/${c.id}/research`, { method: 'POST' }); } catch (e) { toast({ title: 'Research failed', body: e.message, kind: 'emergency' }); run.disabled = false; } };
+    const m = el.querySelector('[data-rs-msg]');
+    if (m) m.onclick = () => addToMessage([r.quick.patient_explainer, ...(r.quick.safety_netting || []).slice(0, 1)].filter(Boolean).join(' '));
+  }
+}
+
+
+// ============================================================ transfer (GPs have the same routing powers as admins)
+function openTransfer(c) {
+  const T = TEAMS_CACHE, s = c.suggestedRoute;
+  let team = c.assignment?.team && c.assignment.team !== s?.team ? s?.team || 'gp' : s?.team || 'gp';
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  const draw = () => {
+    const staff = T.staff.filter((x) => x.team === (team === 'urgent_care' ? 'duty_gp' : team) && x.active !== false);
+    bg.innerHTML = `<div class="modal" style="width:min(560px,100%)"><h2>Transfer ${esc(firstName(c.patient.name))}'s request</h2>
+      <p class="muted" style="margin:0 0 6px;font-size:14px">${c.assignment ? `Currently with <b>${esc(c.assignment.staffName || c.assignment.teamLabel)}</b>. ` : ''}${s ? `Suggested: ${esc(T.teams[s.team]?.label || s.team)}. ${esc(s.why)}.` : ''}</p>
+      <div class="tr-teams">${Object.entries(T.teams).map(([k, t]) => `<button data-t="${k}" class="${team === k ? 'on' : ''} ${s?.team === k ? 'sugg' : ''}">${t.icon} ${esc(t.short)}</button>`).join('')}</div>
+      <select class="tr-sel" id="tr-staff"><option value="auto">Next available in ${esc(T.teams[team]?.short || '')}</option>${staff.map((x) => `<option value="${x.id}">${esc(x.name)} · ${esc(x.role)} · ${T.loads[x.id] || 0} open</option>`).join('')}</select>
+      <textarea class="tr-note" id="tr-note" placeholder="Note for them, e.g. please call the patient today"></textarea>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" data-x>Cancel</button><button class="btn btn-primary" data-go>Transfer →</button></div></div>`;
+    bg.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { const note = bg.querySelector('#tr-note').value; team = b.dataset.t; draw(); bg.querySelector('#tr-note').value = note; }));
+    bg.querySelector('[data-x]').onclick = () => bg.remove();
+    bg.querySelector('[data-go]').onclick = async (e) => {
+      e.target.disabled = true;
+      try {
+        const r = await api(`/api/cases/${c.id}/assign`, { json: { team, staffId: bg.querySelector('#tr-staff').value, note: bg.querySelector('#tr-note').value, by: D.doctor.name, role: 'gp' } });
+        toast({ title: `Transferred to ${r.assignment.staffName || r.assignment.teamLabel}`, body: r.assignment.teamLabel, icon: '⇄' });
+        bg.remove(); loadTeams();
+      } catch (err) { toast({ title: 'Transfer failed', body: err.message, kind: 'emergency' }); e.target.disabled = false; }
+    };
+  };
+  bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
+  draw(); document.body.appendChild(bg);
 }
 
 // ---- tabs: history · conversation · guidance · nearby
@@ -389,91 +497,141 @@ function refreshPatients(touchedPid) {
   }, 600);
 }
 
-function visitHtml(c) {
+const IS_NONE = (v) => /^(none|no|nil|nkda|n\/a|nothing|none known|no known|not taking)/i.test(String(v || '').trim());
+function issueHtml(c) {
   const i = c.intake || {}, t = c.triage || {}, u = c.emergencyFlag ? 'emergency' : t.urgency;
-  const media = c.media || [], tx = (c.transcript || []).filter((m) => m.role !== 'tool');
-  const events = (c.events || []).slice().sort((a, b) => new Date(a.t) - new Date(b.t));
-  return `<details class="visit" data-case="${c.id}" ${D.openVisits.has(c.id) ? 'open' : ''}>
+  const media = c.media || [];
+  const facts = [['Started', i.onset], ['Where', i.site], ['Other symptoms', i.associated_symptoms], ['Warning signs', i.red_flags], ['Their worry', i.patient_concerns]]
+    .filter(([, v]) => v !== undefined && v !== '' && v !== null);
+  const notes = c.clinicianNotes?.text;
+  return `<details class="issue" data-case="${c.id}" ${D.openVisits.has(c.id) ? 'open' : ''}>
     <summary>
-      <div class="v-date"><b>${new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</b>${new Date(c.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
-      <div style="min-width:0"><div class="v-cc">${esc(i.chief_complaint || (c.status === 'intake' ? 'Call in progress / ended early' : 'No complaint recorded'))}</div>
-        <div class="v-meta">${[c.patient?.appointment, c.callSeconds && `call ${dur(c.callSeconds)}`, media.length && `${media.length} photo${media.length > 1 ? 's' : ''}`, (c.replies || []).some((r) => r.status === 'ready') && 'video sent', c.id].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <div>${u ? `<span class="urg-badge urg-${u}">${URGENCY[u].label}</span>` : `<span class="pill">${c.status === 'intake' ? 'Incomplete' : c.status}</span>`}</div>
+      <span class="i-date"><b>${new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</b>${new Date(c.createdAt).getFullYear() !== new Date().getFullYear() ? new Date(c.createdAt).getFullYear() : new Date(c.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+      <span class="i-main"><b>${esc(i.chief_complaint || (c.status === 'intake' ? 'Check-in not finished' : 'No complaint recorded'))}</b>
+        <span>${[i.severity !== undefined && `severity ${i.severity}/10`, media.length && `📷 ${media.length}`, notes && '📝 notes', (c.replies || []).some((r) => r.status === 'ready') && '🎬 reply sent'].filter(Boolean).join(' · ') || '&nbsp;'}</span></span>
+      ${u ? `<span class="urg-badge urg-${u}">${URGENCY[u].label}</span>` : `<span class="pill">${c.status === 'intake' ? 'Incomplete' : 'Not triaged'}</span>`}
     </summary>
-    <div class="v-body">
-      ${c.emergencyFlag ? `<div class="emer" style="margin-top:14px"><b>Red flag:</b> ${esc(c.emergencyFlag.reason)}</div>` : ''}
-      ${i.summary ? `<div class="v-sec"><h4>Summary</h4><div style="font-size:14px;color:var(--muted)">${esc(i.summary)}</div></div>` : ''}
-      <div class="v-sec"><h4>Key facts</h4><dl class="kv" style="grid-template-columns:120px 1fr;font-size:13.5px">
-        ${[['Onset', i.onset], ['Severity', i.severity !== undefined ? `${i.severity}/10` : ''], ['Associated', i.associated_symptoms], ['Warning signs', i.red_flags], ['Medications', i.medications], ['Allergies', i.allergies], ['Concern', i.patient_concerns]].filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<dt>—</dt><dd class="dim">Nothing captured</dd>'}
-      </dl></div>
-      ${media.length ? `<div class="v-sec"><h4>Photos</h4><div class="pgallery">${media.map((m) => `<div class="g" data-src="${m.url}" data-kind="${m.kind}">${m.kind === 'video' ? `<video src="${m.url}" muted loop autoplay playsinline></video>` : `<img src="${m.url}" alt="">`}<span class="cap">${esc(m.bodyPart || m.kind)}</span></div>`).join('')}</div></div>` : ''}
-      ${t.urgency ? `<div class="v-sec"><h4>Triage</h4><div style="font-size:13.5px"><b class="urg-${t.urgency}" style="color:var(--c)">${URGENCY[t.urgency].label}</b> ${t.probabilities?.[t.urgency] ? `· ${pct(t.probabilities[t.urgency])}` : ''} · ${t.source === 'parallel' ? 'Parallel Decisions' : t.source || ''}${t.citations?.length ? ` · ${t.citations.length} sources` : ''}${t.specialty ? ` · ${esc((t.specialtyLabels?.[t.specialty]) || t.specialty)}` : ''}</div></div>` : ''}
-      ${(c.replies || []).length ? `<div class="v-sec"><h4>Messages from the doctor</h4>${c.replies.map((r) => `<div style="margin-bottom:10px">${r.videoUrl ? `<video src="${r.dubbedVideoUrl || r.videoUrl}" controls playsinline style="width:100%;max-width:360px;border-radius:12px;display:block;margin-bottom:6px"></video>` : ''}<div style="font-size:13.5px">“${esc(r.text)}”</div><div class="v-meta">${fmtDate(r.createdAt)} · ${r.status}${r.error ? ' · ' + esc(r.error.slice(0, 90)) : ''}</div></div>`).join('')}</div>` : ''}
-      ${tx.length ? `<div class="v-sec"><details><summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--accent-strong)">Call transcript (${tx.length} turns) ▾</summary><div class="tx" style="margin-top:10px">${(c.transcript || []).map((m) => `<div class="m ${m.role}">${m.role === 'tool' ? esc(m.text) : `<small>${m.role === 'agent' ? 'Ava' : esc(firstName(c.patient.name))}</small>${esc(m.text)}`}</div>`).join('')}</div></details></div>` : ''}
-      ${events.length ? `<div class="v-sec"><h4>Call log</h4><div class="log">${events.map((e) => `<div class="log-row"><time>${fmtDate(e.t)}</time><span class="log-ic ${e.type}">${LOG_ICON[e.type] || '•'}</span><span>${esc(e.text)}</span><span></span></div>`).join('')}</div></div>` : ''}
-      <div class="v-sec" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-sm" data-open-case="${c.id}">Open in console</button>
-        ${c.conversationId ? `<span class="src-badge" title="ElevenLabs conversation ID">ElevenLabs · ${esc(c.conversationId)}</span>` : ''}
-      </div>
+    <div class="i-body">
+      ${c.emergencyFlag ? `<div class="emer"><b>Red flag:</b> ${esc(c.emergencyFlag.reason)}</div>` : ''}
+      ${facts.length ? `<dl class="i-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '<div class="dim" style="font-size:13px">Nothing else captured.</div>'}
+      ${notes ? `<div class="i-notes"><small>Doctor's notes · ${esc(c.clinicianNotes.by || '')}</small>${esc(notes.length > 280 ? notes.slice(0, 280) + '…' : notes)}</div>` : ''}
+      ${media.length ? `<div class="i-thumbs">${media.map((m) => `<div class="g" data-src="${m.url}" data-kind="${m.kind}">${m.kind === 'video' ? `<video src="${m.url}" muted loop autoplay playsinline></video>` : `<img src="${m.url}" alt="">`}</div>`).join('')}</div>` : ''}
+      <div class="i-foot"><button class="btn btn-sm" data-open-case="${c.id}">Open full visit →</button></div>
     </div>
   </details>`;
+}
+
+
+function renderPatientResearch(P) {
+  const el = $('#p-research'); if (!el) return;
+  const r = P.research || {};
+  const latest = P.cases.find((c) => c.research?.quick);
+  const lq = latest?.research?.quick;
+  const badge = r.source ? `<span class="tag src-badge ${r.source !== 'parallel' ? 'demo' : ''}">${r.source === 'parallel' ? 'Parallel Responses API' : 'demo data'}</span>` : '<span class="tag src-badge">Parallel</span>';
+  const latestHtml = lq ? `<div class="rs-list" style="margin-top:${r.status === 'done' ? 16 : 0}px"><small>Latest issue · ${esc(latest.intake?.chief_complaint || '')}</small></div>
+    <p style="font-size:14px;margin:0 0 8px">${esc(lq.summary || '')}</p>
+    <div class="rs-dd">${(lq.differentials || []).slice(0, 3).map((x) => `<div><b>${esc(x.condition)}</b><span class="lk ${lkClass(x.likelihood)}">${esc(x.likelihood)}</span></div>`).join('')}</div>
+    <button class="btn btn-ghost btn-sm" data-open-case="${latest.id}">Full research brief →</button>` : '';
+  let body;
+  if (r.status === 'running') body = `<div class="muted" style="font-size:14px"><span class="spinner"></span>&nbsp; Reviewing all ${P.visits} visit${P.visits > 1 ? 's' : ''} against NHS, NICE and BNF guidance…</div><div class="skeleton" style="margin-top:14px"></div><div class="skeleton" style="width:80%"></div>${latestHtml}`;
+  else if (r.status === 'done') body = `<p class="rs-sum">${esc(r.overview || '')}</p>
+    <div class="rs-cols"><div class="rs-list"><small>🔁 Patterns across visits</small>${ul(r.patterns)}</div><div class="rs-list"><small>🧭 Worth considering</small>${ul(r.considerations)}</div></div>
+    <div class="rs-cols" style="margin-top:14px"><div class="rs-list bad"><small>💊 Medication &amp; allergy checks</small>${ul(r.medication_checks)}</div><div class="rs-list"><small>📅 Follow-up</small>${ul(r.follow_up)}</div></div>
+    ${r.citations?.length ? `<div class="rs-list" style="margin-top:14px"><small>Sources</small></div>${srcLinks(r.citations)}` : ''}
+    ${latestHtml}
+    <div class="rs-foot"><span>${esc(r.disclaimer || 'Decision support only.')} · ${timeAgo(r.at)}</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-prs-run>↻ Refresh</button></div>`;
+  else body = `${r.status === 'error' ? `<div class="disclaimer" style="color:var(--urgent);margin-bottom:10px">Last run failed: ${esc(r.error || '')}</div>` : ''}
+    <div class="rs-empty" style="padding-top:4px"><b>Research this patient's whole history</b><p>Parallel reviews every visit, medication and allergy against NHS, NICE and BNF guidance and flags patterns, checks and follow-up.</p><button class="btn btn-primary btn-sm" data-prs-run>🔬 Research all ${P.visits} visit${P.visits > 1 ? 's' : ''}</button></div>${latestHtml}`;
+  if (patch(el, `<div class="card-title">Research summary ${badge}</div>${body}`)) {
+    const b = el.querySelector('[data-prs-run]');
+    if (b) b.onclick = async () => { b.disabled = true; D.profile.research = { status: 'running' }; renderPatientResearch(D.profile); try { await api(`/api/patients/${encodeURIComponent(P.id)}/research`, { method: 'POST' }); } catch (e) { toast({ title: 'Research failed', body: e.message, kind: 'emergency' }); } };
+    el.querySelectorAll('[data-open-case]').forEach((x) => (x.onclick = () => select(x.dataset.openCase)));
+  }
 }
 
 function renderProfile(fresh = false) {
   const P = D.profile; if (!P) return;
   const el = $('#profile-view');
   if (fresh || !el.querySelector('#p-head')) {
-    el.innerHTML = `<div id="p-head"></div><div class="p-grid"><div class="col"><section class="card fade-up" id="p-visits"></section><section class="card fade-up" style="--d:2" id="p-log"></section></div><div class="col"><section class="card fade-up appts-card" id="p-appts"></section><section class="card fade-up" style="--d:1" id="p-health"></section><section class="card fade-up" style="--d:2" id="p-photos"></section><section class="card fade-up" style="--d:3" id="p-admin"></section></div></div>`;
+    el.innerHTML = `<div id="p-head"></div><div id="p-glance"></div>
+      <div class="p-grid">
+        <div class="col"><section class="card fade-up" id="p-health"></section><section class="card fade-up research-card" style="--d:1" id="p-research"></section><section class="card fade-up" style="--d:1" id="p-visits"></section>
+          <details class="card fold fade-up" style="--d:2" id="p-log-wrap"><summary class="card-title">Activity log <span class="tag muted">for admins</span><span class="chev">▾</span></summary><div id="p-log"></div></details></div>
+        <div class="col"><section class="card fade-up" style="--d:1" id="p-photos"></section><section class="card fade-up appts-card" style="--d:2" id="p-appts"></section>
+          <details class="card fold fade-up" style="--d:3" id="p-admin-wrap"><summary class="card-title">Contact &amp; admin details<span class="chev">▾</span></summary><div id="p-admin"></div></details></div>
+      </div>`;
     $('#detail').scrollTop = 0;
   }
   const latest = P.cases[0];
+  const allergies = P.health.allergies.filter((x) => !IS_NONE(x.v));
+  const phone = P.admin?.phone || P.phone;
+  const appts = (AP.cache[P.id]?.items || []).filter((a) => a.kind === 'booked' && a.status === 'booked' && new Date(a.at) > new Date()).sort((a, b) => new Date(a.at) - new Date(b.at));
+  if (!AP.cache[P.id]) reloadAppts(P.id).then(() => renderProfile(false));
   patch($('#p-head'), `<div class="p-head fade-up">
     <div class="big">${esc(initials(P.name))}</div>
     <div style="flex:1;min-width:240px"><h1>${esc(P.name)}</h1>
-      <div class="muted" style="font-size:14px;margin-top:2px">${esc(P.age)} · ${esc(P.sex)} · ${esc(P.languageName || 'English')} · ${esc(P.location || '')}${P.admin?.nhsNumber ? ` · NHS ${esc(P.admin.nhsNumber)}` : ''}</div>
-      <div class="p-chips"><span class="pill">${P.visits} visit${P.visits > 1 ? 's' : ''}</span><span class="pill">First seen ${fmtDate(P.firstSeen, false)}</span><span class="pill">${P.photos} photo${P.photos === 1 ? '' : 's'}</span>${P.admin?.flags ? `<span class="pill warn"><span class="dot"></span>${esc(P.admin.flags)}</span>` : ''}<span class="src-badge" style="align-self:center">ID ${esc(P.id)}</span></div>
+      <div class="muted" style="font-size:14px;margin-top:2px">${[P.age && `${P.age}`, P.sex, P.languageName && P.language !== 'en' ? `speaks ${P.languageName}` : '', P.location, P.admin?.nhsNumber && `NHS ${P.admin.nhsNumber}`].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="p-chips">
+        ${allergies.length ? `<span class="pill bad"><span class="dot"></span>Allergy: ${esc(allergies.map((x) => x.v).join(', '))}</span>` : ''}
+        ${phone ? `<a class="pill" href="tel:${esc(String(phone).replace(/[^\d+]/g, ''))}">📞 ${esc(phone)}</a>` : ''}
+        ${P.admin?.flags ? `<span class="pill warn"><span class="dot"></span>${esc(P.admin.flags)}</span>` : ''}
+      </div>
     </div>
     ${latest ? `<button class="btn btn-accent" data-open-case="${latest.id}">Open latest visit →</button>` : ''}
   </div>`);
 
-  // visits (keep open/closed state + playing videos when nothing changed)
-  const vHtml = `<div class="card-title">Visits &amp; calls <span class="tag muted">${P.cases.length} total</span></div>${P.cases.map(visitHtml).join('')}`;
+  const lastU = P.lastUrgency;
+  patch($('#p-glance'), `<div class="glance fade-up" style="--d:1">
+    <div><small>Visits</small><b>${P.visits}</b><span>since ${fmtDate(P.firstSeen, false)}</span></div>
+    <div><small>Last seen</small><b>${timeAgo(P.lastSeen)}</b><span>${esc((P.lastComplaint || '—').slice(0, 34))}${(P.lastComplaint || '').length > 34 ? '…' : ''}</span></div>
+    <div><small>Last priority</small><b class="${lastU ? 'urg-' + lastU : ''}" style="${lastU ? 'color:var(--c)' : ''}">${lastU ? URGENCY[lastU].label : '—'}</b><span>from triage</span></div>
+    <div><small>Next appointment</small><b>${appts[0] ? new Date(appts[0].at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : 'None'}</b><span>${appts[0] ? `${new Date(appts[0].at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · ${MODE_LABEL[appts[0].mode]}` : 'book one below'}</span></div>
+  </div>`);
+
+  // health summary: three tidy groups, deduplicated, no IDs
+  const group = (label, icon, items, warn) => {
+    const real = items.filter((x) => !IS_NONE(x.v));
+    const body = real.length ? real.map((x) => `<span class="hchip ${warn ? 'warn' : ''}" title="Recorded ${fmtDate(x.t, false)}">${esc(x.v)}</span>`).join('') : `<span class="hnone">${items.length ? 'None' : 'Not recorded'}</span>`;
+    return `<div class="hgroup"><small>${icon} ${label}</small><div>${body}</div></div>`;
+  };
+  patch($('#p-health'), `<div class="card-title">Health summary</div>
+    <div class="hgrid">${group('Allergies', '⚠️', P.health.allergies, true)}${group('Conditions', '🩺', P.health.conditions)}${group('Medications', '💊', P.health.medications)}</div>`);
+
+  renderPatientResearch(P);
+
+  // recent issues: one line each, expand for the essentials
+  const shown = P.cases.slice(0, D.showAllIssues ? 50 : 5);
+  const vHtml = `<div class="card-title">Recent issues <span class="tag muted">${P.cases.length}</span></div>${shown.map(issueHtml).join('')}${P.cases.length > 5 ? `<button class="btn btn-ghost btn-sm" id="more-issues" style="width:100%;margin-top:4px">${D.showAllIssues ? 'Show fewer' : `Show all ${P.cases.length}`}</button>` : ''}`;
   if (patch($('#p-visits'), vHtml)) {
-    $$('#p-visits details.visit').forEach((d) => d.addEventListener('toggle', () => { d.open ? D.openVisits.add(d.dataset.case) : D.openVisits.delete(d.dataset.case); }));
+    $$('#p-visits details.issue').forEach((x) => x.addEventListener('toggle', () => { x.open ? D.openVisits.add(x.dataset.case) : D.openVisits.delete(x.dataset.case); }));
     $$('#p-visits .g').forEach((g) => (g.onclick = () => lightbox(g.dataset.src, g.dataset.kind)));
+    const mb = $('#more-issues'); if (mb) mb.onclick = () => { D.showAllIssues = !D.showAllIssues; renderProfile(false); };
   }
-
-  // activity log for admins
-  const types = [['all', 'All'], ['call', 'Calls'], ['triage', 'Triage'], ['reply', 'Messages'], ['alert', 'Alerts']];
-  const evs = P.events.filter((e) => D.logFilter === 'all' || e.type === D.logFilter || (D.logFilter === 'alert' && e.type === 'error'));
-  if (patch($('#p-log'), `<div class="card-title">Activity log <span class="tag muted">for doctors &amp; admins</span></div>
-    <div class="filters">${types.map(([k, l]) => `<button class="${D.logFilter === k ? 'on' : ''}" data-lf="${k}">${l}</button>`).join('')}</div>
-    <div class="log">${evs.slice(0, 80).map((e) => `<div class="log-row"><time>${fmtDate(e.t)}</time><span class="log-ic ${e.type}">${LOG_ICON[e.type] || '•'}</span><span>${esc(e.text)}</span><span class="lc">${esc(e.caseId)}</span></div>`).join('') || '<div class="empty">No events.</div>'}</div>`)) {
-    $$('#p-log [data-lf]').forEach((b) => (b.onclick = () => { D.logFilter = b.dataset.lf; renderProfile(false); }));
-  }
-
-  // health summary
-  const hs = (label, items, warn) => `<div class="hs-row"><small>${label}</small>${items.length ? items.map((x) => `<span class="hs-chip ${warn ? 'warn' : ''}">${esc(x.v)}<span>${esc(x.case)} · ${fmtDate(x.t, false)}</span></span>`).join('') : '<span class="dim" style="font-size:13.5px">None recorded</span>'}</div>`;
-  renderAppts($('#p-appts'), P.id, P.cases?.[0] || null);
-  patch($('#p-health'), `<div class="card-title">Health summary <span class="tag muted">from all visits</span></div>
-    ${hs('Allergies', P.health.allergies, true)}${hs('Conditions', P.health.conditions)}${hs('Medications', P.health.medications)}
-    <div class="hs-row"><small>Previous complaints</small>${P.cases.map((c) => `<div style="font-size:13.5px;display:flex;gap:8px;padding:3px 0"><span class="mono dim" style="font-size:11.5px;width:52px">${fmtDate(c.createdAt, false)}</span><span>${esc(c.intake?.chief_complaint || '—')}</span></div>`).join('')}</div>`);
 
   // photos across visits
-  const allMedia = P.cases.flatMap((c) => (c.media || []).map((m) => ({ ...m, caseId: c.id, at: c.createdAt })));
-  if (patch($('#p-photos'), `<div class="card-title">Photos <span class="tag muted">${allMedia.length}</span></div>${allMedia.length ? `<div class="pgallery">${allMedia.map((m) => `<div class="g" data-src="${m.url}" data-kind="${m.kind}">${m.kind === 'video' ? `<video src="${m.url}" muted loop autoplay playsinline></video>` : `<img src="${m.url}" alt="">`}<span class="cap">${fmtDate(m.at, false)}</span></div>`).join('')}</div>` : '<div class="dim" style="font-size:13.5px">No photos shared yet.</div>'}`)) {
+  const allMedia = P.cases.flatMap((c) => (c.media || []).map((m) => ({ ...m, caseId: c.id, at: c.createdAt, cc: c.intake?.chief_complaint })));
+  if (patch($('#p-photos'), `<div class="card-title">Photos <span class="tag muted">${allMedia.length}</span></div>${allMedia.length ? `<div class="pgallery">${allMedia.slice(0, 9).map((m) => `<div class="g" data-src="${m.url}" data-kind="${m.kind}" title="${esc(m.cc || '')}">${m.kind === 'video' ? `<video src="${m.url}" muted loop autoplay playsinline></video>` : `<img src="${m.url}" alt="">`}<span class="cap">${fmtDate(m.at, false)}${m.bodyPart ? ' · ' + esc(m.bodyPart) : ''}</span></div>`).join('')}</div>` : '<div class="hnone">No photos shared yet.</div>'}`)) {
     $$('#p-photos .g').forEach((g) => (g.onclick = () => lightbox(g.dataset.src, g.dataset.kind)));
   }
 
-  // admin details (don't clobber while someone is typing)
+  renderAppts($('#p-appts'), P.id, P.cases?.[0] || null);
+
+  // activity log (folded away by default)
+  const types = [['all', 'All'], ['call', 'Calls'], ['triage', 'Triage'], ['reply', 'Messages'], ['alert', 'Alerts']];
+  const evs = P.events.filter((e) => D.logFilter === 'all' || e.type === D.logFilter || (D.logFilter === 'alert' && e.type === 'error'));
+  if (patch($('#p-log'), `<div class="filters">${types.map(([k, l]) => `<button class="${D.logFilter === k ? 'on' : ''}" data-lf="${k}">${l}</button>`).join('')}</div>
+    <div class="log">${evs.slice(0, 60).map((e) => `<div class="log-row"><time>${fmtDate(e.t)}</time><span class="log-ic ${e.type}">${LOG_ICON[e.type] || '•'}</span><span>${esc(e.text)}</span><span></span></div>`).join('') || '<div class="empty">No events.</div>'}</div>`)) {
+    $$('#p-log [data-lf]').forEach((b) => (b.onclick = () => { D.logFilter = b.dataset.lf; renderProfile(false); }));
+  }
+
+  // admin details (folded; don't clobber while someone is typing)
   const adminEl = $('#p-admin');
   if (fresh || !adminEl.contains(document.activeElement)) {
     const a = P.admin || {};
     const f = (k, l, ph = '') => `<label>${l}<input data-ak="${k}" value="${esc(a[k] || '')}" placeholder="${esc(ph)}" /></label>`;
-    patch(adminEl, `<div class="card-title">Admin details ${a.updatedAt ? `<span class="tag dim" style="font-size:11px">saved ${timeAgo(a.updatedAt)}</span>` : ''}</div>
-      <div class="admin-grid">${f('nhsNumber', 'NHS number', '485 777 3456')}${f('dob', 'Date of birth', 'DD/MM/YYYY')}${f('phone', 'Phone', '07…')}${f('email', 'Email')}${f('gp', 'Registered GP', D.doctor.name)}${f('flags', 'Flags', 'e.g. needs interpreter')}</div>
+    patch(adminEl, `<div class="admin-grid">${f('nhsNumber', 'NHS number', '485 777 3456')}${f('dob', 'Date of birth', 'DD/MM/YYYY')}${f('phone', 'Phone', '07…')}${f('email', 'Email')}${f('gp', 'Registered GP', D.doctor.name)}${f('flags', 'Flags', 'e.g. needs interpreter')}</div>
       <label style="display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted);margin-top:10px">Notes<textarea data-ak="notes" rows="3" placeholder="Anything the team should know">${esc(a.notes || '')}</textarea></label>
-      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm btn-primary" id="save-admin">Save details</button></div>`);
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px">${a.updatedAt ? `<span class="dim" style="font-size:12px">saved ${timeAgo(a.updatedAt)}</span>` : ''}<button class="btn btn-sm btn-primary" id="save-admin">Save details</button></div>`);
     const btn = $('#save-admin');
     if (btn) btn.onclick = async () => {
       const body = {}; $$('#p-admin [data-ak]').forEach((x) => (body[x.dataset.ak] = x.value));

@@ -575,8 +575,10 @@ function renderResult() {
       <p>Your notes have been sent to ${esc(doc.name)} for your appointment ${esc(appt)}.</p>
       ${S.contact?.phone ? `<div class="sent-note"><span style="font-size:20px">📞</span><span><b>${esc(docShort)} will contact you on ${esc(S.contact.phone)}</b>${S.contact.email ? ` or ${esc(S.contact.email)}` : ''} if they need anything before then.</span><a href="#" data-edit-contact>Change</a></div>`
         : `<div class="sent-note"><span style="font-size:20px">📞</span><span><b>Add your phone number</b> so ${esc(docShort)} can contact you.</span><a href="#" data-edit-contact>Add number</a></div>`}
+      <div style="margin-top:12px"><a class="btn btn-sm" href="/me">📋 Track this in my dashboard →</a></div>
       ${c.booked && c.booked.status !== 'cancelled' ? `<div class="sent-note booked-note"><span style="font-size:20px">📅</span><span><b>${esc(docShort)} booked you ${c.booked.mode === 'phone' ? 'a phone call' : c.booked.mode === 'video' ? 'a video call' : 'an appointment'}:</b> ${esc(new Date(c.booked.at).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))} · ${c.booked.duration} min${c.booked.status === 'completed' ? ' · done' : ''}</span></div>` : ''}
     </div>
+    ${uploadCardHtml(c, docShort)}
     <div class="card stepper fade-up" style="--d:1"><div class="bar" style="width:${Math.max(0, (doneCount - 1) / 3) * 75}%"></div>
       ${steps.map((st, k) => `<div class="st ${st.done ? 'done' : ''} ${st.active && !st.done ? 'active' : ''}"><div class="b">${st.done ? '✓' : st.active ? '<span class="spinner"></span>' : k + 1}</div><b>${st.title}</b><span>${esc(st.sub)}</span></div>`).join('')}
     </div>
@@ -610,9 +612,70 @@ function renderResult() {
     if (keepVideo) newCard.replaceWith(oldCard);
     el.replaceChildren(...tmp.childNodes); el._html = html;
   }
+  bindUploadCard();
   el.querySelectorAll('[data-src]').forEach((b) => (b.onclick = () => { const v = $('#reply-video'); v.src = b.dataset.src; v.play(); }));
   const pf = $('#play-fallback');
   if (pf) { pf.onclick = () => speak(reply.text, { lang: 'en-GB' }); if (!(S.spoken ||= new Set()).has(reply.id)) { S.spoken.add(reply.id); setTimeout(() => speak(reply.text, { lang: 'en-GB' }), 700); } }
+}
+
+
+// ============================================================ photo / video upload on the "all set" screen
+function uploadCardHtml(c, docShort) {
+  const media = c.media?.length ? c.media : S.media;
+  return `<section class="card upl fade-up" style="--d:1" id="upl-card">
+    <div class="upl-head"><div><b>Add a photo or video for ${esc(docShort)}</b><span>Optional. A rash, a swelling, a wound or anything easier to show than describe.</span></div>${media.length ? `<span class="pill ok"><span class="dot"></span>${media.length} sent</span>` : ''}</div>
+    <label class="dropzone ${S.upl ? 'busy' : ''}" id="upl-drop">
+      <input type="file" id="upl-file" accept="image/*,video/*" multiple hidden ${S.upl ? 'disabled' : ''}/>
+      ${S.upl ? `<span class="spinner"></span><b>${esc(S.upl)}</b>` : `<span class="dz-ic">⬆</span><b>Choose a photo or video</b><span>or drag it here · JPG, PNG, MP4, MOV up to 50 MB</span>`}
+    </label>
+    <div class="upl-row">
+      <input id="upl-part" placeholder="Which part of the body? e.g. left forearm" value="${esc(S.uplPart || '')}" />
+      <button class="btn" id="upl-cam" ${S.upl ? 'disabled' : ''}>📷 Use camera</button>
+    </div>
+    ${media.length ? `<div class="upl-thumbs">${media.map((m) => `<div class="thumb" title="${esc(m.bodyPart || '')}">${m.kind === 'video' ? `<video src="${m.url}" muted autoplay loop playsinline></video>` : `<img src="${m.url}" alt="">`}<span class="ok-tick">✓</span></div>`).join('')}</div>` : ''}
+  </section>`;
+}
+function bindUploadCard() {
+  const file = $('#upl-file'), drop = $('#upl-drop'), part = $('#upl-part'), cam = $('#upl-cam');
+  if (!file) return;
+  file.onchange = () => { if (file.files.length) uploadFiles([...file.files]); file.value = ''; };
+  part.oninput = () => (S.uplPart = part.value);
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); if (!S.upl && e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files]); };
+  cam.onclick = async () => {
+    const before = S.media.length;
+    await openCamera({ body_part: S.uplPart || 'affected area', instructions: 'Hold it in good light, about 20 cm from the camera.', capture_type: 'photo' }, true);
+    syncMedia(); renderResult();
+    if (S.media.length > before) toast({ title: 'Sent to your doctor', icon: '✓' });
+  };
+}
+function syncMedia() {
+  if (!S.caseData) return;
+  S.caseData.media ||= [];
+  for (const m of S.media) if (!S.caseData.media.some((x) => x.id === m.id)) S.caseData.media.push(m);
+}
+async function uploadFiles(files) {
+  const ok = files.filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|heic|webp|gif|mp4|mov|webm|m4v)$/i.test(f.name));
+  if (ok.length < files.length) toast({ title: 'Some files were skipped', body: 'Only photos and videos can be sent.', icon: '!' });
+  const big = ok.filter((f) => f.size > 50 * 1024 * 1024);
+  if (big.length) toast({ title: 'File too large', body: 'Please keep each file under 50 MB.', icon: '!' });
+  const list = ok.filter((f) => f.size <= 50 * 1024 * 1024);
+  if (!list.length || !S.caseId) return;
+  const part = (S.uplPart || '').trim();
+  let sent = 0;
+  for (const [k, f] of list.entries()) {
+    S.upl = list.length > 1 ? `Sending ${k + 1} of ${list.length}…` : 'Sending to your doctor…'; renderResult();
+    const kind = f.type.startsWith('video') || /\.(mp4|mov|webm|m4v)$/i.test(f.name) ? 'video' : 'photo';
+    const ext = (f.name.split('.').pop() || (kind === 'video' ? 'mp4' : 'jpg')).toLowerCase();
+    try {
+      const r = await fetch(`/api/cases/${S.caseId}/media?kind=${kind}&ext=${ext}&part=${encodeURIComponent(part)}&note=upload`, { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Upload failed (${r.status})`);
+      S.media.push(await r.json()); sent++;
+    } catch (err) { toast({ title: `Couldn't send ${f.name}`, body: err.message, kind: 'emergency' }); }
+  }
+  S.upl = null; syncMedia(); renderResult();
+  if (sent) toast({ title: sent > 1 ? `${sent} files sent to your doctor` : `${list[0].type.startsWith('video') ? 'Video' : 'Photo'} sent to your doctor`, icon: '✓' });
 }
 
 // ============================================================ speech + orb

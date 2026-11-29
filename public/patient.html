@@ -264,6 +264,23 @@
   .narr kbd { font-family: var(--mono); font-size: 12px; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); }
   .sf.filled textarea { animation: filledIn 1.6s var(--ease); }
   @keyframes filledIn { 0%, 40% { background: var(--accent-soft); border-color: var(--accent); } }
+  /* upload box on the result screen */
+  .upl-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .upl-head > div { flex: 1; }
+  .upl-head b { display: block; font-size: 17px; }
+  .upl-head span { font-size: 14px; color: var(--muted); }
+  .dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 26px 16px; border: 2px dashed var(--line); border-radius: 18px; background: var(--surface-2); cursor: pointer; text-align: center; transition: border-color .15s, background .15s; }
+  .dropzone:hover, .dropzone.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+  .dropzone.busy { cursor: progress; }
+  .dropzone b { font-size: 15px; }
+  .dropzone > span:not(.spinner) { font-size: 13px; color: var(--muted); }
+  .dz-ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); box-shadow: var(--shadow-sm); font-size: 18px !important; color: var(--accent) !important; margin-bottom: 4px; }
+  .upl-row { display: flex; gap: 10px; margin-top: 12px; }
+  .upl-row input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 14px; }
+  .upl-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .upl-thumbs .thumb { width: 72px; height: 72px; }
+  .ok-tick { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--self_care, #1a9e5c); color: #fff; font-size: 11px; display: grid; place-items: center; font-weight: 800; }
+  @media (max-width: 600px) { .upl-row { flex-direction: column; } }
 </style>
 </head>
 <body>

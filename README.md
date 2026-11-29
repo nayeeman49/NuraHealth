@@ -5,7 +5,7 @@
 | Sponsor | What it does in FirstLook |
 |---|---|
 | **ElevenLabs** | Conversational agent (Ava) with 4 client tools that drive the UI live; TTS of the doctor's reply; instant voice clone for the doctor's "AI twin" |
-| **Parallel** | **Decisions API** for triage (urgency choice with probabilities, red-flag probability, specialty, citations); **Search API** for NHS/NICE guidance; **Places API** for the right kind of care near the patient (pharmacy → A&E) |
+| **Parallel** | **Decisions API** for triage (urgency choice with probabilities, red-flag probability, specialty, citations); **Search API** for NHS/NICE guidance; **Extract API** pulls the key passages from those pages; **Responses API** writes a structured GP research brief (likely causes, red flags, questions, plan, safety-netting) and a whole-history patient review; **Task API** runs deeper cited research with per-field sources and confidence; **Places API** for the right kind of care near the patient (pharmacy → A&E) |
 | **VEED** | **Fabric 1.0** turns doctor photo + ElevenLabs audio into a talking video; **Dubbing** translates it into the patient's language with lip-sync |
 
 ---

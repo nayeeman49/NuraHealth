@@ -8,6 +8,8 @@ loadEnv();
 
 const { db, save, getCase, newCaseId, uid, patientKey, pid, logEvent } = await import('./lib/store.js');
 const parallel = await import('./lib/parallel.js');
+const research = await import('./lib/research.js');
+const routing = await import('./lib/routing.js');
 const eleven = await import('./lib/eleven.js');
 const veed = await import('./lib/veed.js');
 const { publicUrlFor, candidateUrls } = await import('./lib/publish.js');
@@ -31,7 +33,11 @@ function broadcast(type, data) {
   for (const res of clients) res.write(msg);
 }
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 20000);
-const touch = (c) => { c.updatedAt = new Date().toISOString(); save(); broadcast('case', c); };
+const touch = (c) => { c.updatedAt = new Date().toISOString(); refreshSuggestion(c); save(); broadcast('case', c); };
+function refreshSuggestion(c) {
+  if (!db.staff) return;
+  c.suggestedRoute = c.status === 'intake' ? null : routing.suggestRoute(c, db.staff, routing.staffLoads(db.cases));
+}
 
 // ---------------------------------------------------------------- tiny router
 const routes = [];
@@ -64,7 +70,7 @@ const MIME = {
 function serveStatic(req, res, urlPath) {
   let p = decodeURIComponent(urlPath);
   if (p === '/') p = '/index.html';
-  if (p === '/patient' || p === '/doctor' || p === '/about') p += '.html';
+  if (['/patient', '/doctor', '/about', '/admin', '/me'].includes(p)) p += '.html';
   const abs = path.join(PUBLIC, p);
   if (!abs.startsWith(PUBLIC) || !fs.existsSync(abs) || fs.statSync(abs).isDirectory()) return send(res, 404, { error: 'Not found' });
   const stat = fs.statSync(abs);
@@ -255,13 +261,113 @@ async function enrich(c) {
     .catch((e) => { console.error(e.message); c.triage = { ...parallel.demoTriage(c), status: 'done', source: 'demo', error: e.message }; touch(c); return c.triage; });
   parallel.evidence(c)
     .then((r) => { c.evidence = { ...r, ms: Date.now() - t0 }; logEvent(c, 'triage', `${r.results?.length || 0} guidance pages found (${r.source === 'parallel' ? 'Parallel Search' : 'demo'})`); touch(c); })
-    .catch((e) => { console.error(e.message); c.evidence = { ...parallel.demoEvidence(c), error: e.message }; touch(c); });
+    .catch((e) => { console.error(e.message); c.evidence = { ...parallel.demoEvidence(c), error: e.message }; touch(c); })
+    .then(() => startResearch(c));
   const t = await triageP;
   try { c.nearby = { ...(await parallel.nearby(c, t.urgency)), ms: Date.now() - t0 }; }
   catch (e) { console.error(e.message); c.nearby = { ...parallel.demoNearby(parallel.careQuery(t.urgency), c.patient.location), error: e.message }; }
   touch(c);
   if (t.urgency === 'emergency') broadcast('notify', { kind: 'emergency', caseId: c.id, title: `Triage: EMERGENCY · ${c.patient.name}`, body: c.intake.chief_complaint || '' });
 }
+
+// ---------------------------------------------------------------- research brief (Parallel Search + Extract + Responses + Task)
+const researchRuns = new Map();
+function startResearch(c) {
+  if (researchRuns.get(c.id)) return researchRuns.get(c.id);
+  const urls = [...(c.evidence?.results || []), ...(c.triage?.citations || [])].map((x) => x.url).filter((u) => u && /^https?:/.test(u));
+  let last = 0;
+  const update = (fields) => {
+    c.research = { ...(c.research || {}), ...fields };
+    const now = Date.now();
+    if (now - last > 250 || fields.status === 'done') { last = now; touch(c); }
+  };
+  const job = research.runCaseResearch(c, update, urls)
+    .then(() => logEvent(c, 'triage', `Research brief ready (${c.research.source === 'parallel' ? 'Parallel Extract, Responses and Task APIs' : 'demo'})`))
+    .catch((e) => { console.error('research', e.message); update({ status: 'error', error: e.message }); })
+    .finally(() => { researchRuns.delete(c.id); touch(c); });
+  researchRuns.set(c.id, job);
+  return job;
+}
+route('POST', '/api/cases/:id/research', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  if (!researchRuns.get(c.id)) { c.research = { status: 'running', steps: [] }; touch(c); startResearch(c); }
+  send(res, 202, { ok: true });
+});
+route('POST', '/api/patients/:id/research', async (req, res, { id }) => {
+  const p = patientSummary(id); if (!p) return send(res, 404, { error: 'No such patient' });
+  const cur = db.patients[id] || (db.patients[id] = {});
+  cur.research = { status: 'running', at: new Date().toISOString() }; save(); broadcast('patient', { id });
+  send(res, 202, { ok: true });
+  try { cur.research = await research.patientResearch(p); }
+  catch (e) { console.error('patient research', e.message); cur.research = { status: 'error', error: e.message, at: new Date().toISOString() }; }
+  save(); broadcast('patient', { id });
+});
+
+// ---------------------------------------------------------------- care navigation: teams, staff, transfers (admin + GP)
+if (!db.staff) { db.staff = routing.DEFAULT_STAFF.map((s) => ({ ...s, active: true })); save(); }
+{ const gp = db.staff.find((s) => s.id === 'st_khan'); if (gp && db.doctor.name) gp.name = db.doctor.name.replace(/^Dr\.?\s*/i, 'Dr '); }
+for (const c of db.cases) refreshSuggestion(c);
+
+route('GET', '/api/staff', (req, res) => send(res, 200, { teams: routing.TEAMS, staff: db.staff, loads: routing.staffLoads(db.cases) }));
+route('POST', '/api/staff', async (req, res) => {
+  const b = await readJson(req);
+  if (!b.name || !routing.TEAMS[b.team]) return send(res, 400, { error: 'Name and a valid team are required' });
+  const s = { id: uid('st_'), name: String(b.name).slice(0, 80), role: String(b.role || routing.TEAMS[b.team].label).slice(0, 80), team: b.team, active: true };
+  db.staff.push(s); save(); broadcast('staff', {}); send(res, 201, s);
+});
+route('PATCH', '/api/staff/:id', async (req, res, { id }) => {
+  const s = db.staff.find((x) => x.id === id); if (!s) return send(res, 404, { error: 'No such staff member' });
+  const b = await readJson(req);
+  if (b.team && routing.TEAMS[b.team]) s.team = b.team;
+  if (typeof b.active === 'boolean') s.active = b.active;
+  if (b.role) s.role = String(b.role).slice(0, 80);
+  save(); broadcast('staff', {}); send(res, 200, s);
+});
+
+function assignCase(c, { team, staffId, note = '', priority, by = 'Admin', role = 'admin', auto = false }) {
+  if (!routing.TEAMS[team]) throw new Error('Unknown team');
+  let s = staffId && staffId !== 'auto' ? db.staff.find((x) => x.id === staffId) : null;
+  if (staffId === 'auto') { const loads = routing.staffLoads(db.cases); s = db.staff.filter((x) => x.team === (team === 'urgent_care' ? 'duty_gp' : team) && x.active !== false).sort((a, b) => (loads[a.id] || 0) - (loads[b.id] || 0))[0] || null; }
+  const prev = c.assignment || null;
+  c.assignment = { team, teamLabel: routing.TEAMS[team].label, staffId: s?.id || null, staffName: s?.name || null, staffRole: s?.role || null, note: String(note).slice(0, 500), priority: ['urgent', 'soon', 'routine'].includes(priority) ? priority : (prev?.priority || null), by, role, auto, at: new Date().toISOString() };
+  (c.routing ||= []).push({ at: c.assignment.at, by, role, auto, from: prev ? { team: prev.team, staffName: prev.staffName } : null, to: { team, staffName: s?.name || null }, note: c.assignment.note });
+  const toText = `${routing.TEAMS[team].label}${s ? ` · ${s.name}` : ''}`;
+  logEvent(c, 'transfer', `${prev ? 'Transferred' : 'Assigned'} to ${toText} by ${by}${auto ? ' (auto-route)' : ''}${note ? `: "${note}"` : ''}`);
+  touch(c);
+  broadcast('notify', { kind: 'transfer', caseId: c.id, title: `${c.patient.name} → ${toText}`, body: note || c.intake?.chief_complaint || '' });
+}
+route('POST', '/api/cases/:id/assign', async (req, res, { id }) => {
+  const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
+  const b = await readJson(req);
+  try { assignCase(c, b); send(res, 200, c); } catch (e) { send(res, 400, { error: e.message }); }
+});
+route('POST', '/api/admin/auto-route', async (req, res) => {
+  const b = await readJson(req);
+  const open = db.cases.filter((c) => !c.assignment && c.status !== 'intake' && !['replied', 'closed'].includes(c.status));
+  for (const c of open) { refreshSuggestion(c); const s = c.suggestedRoute; if (s) assignCase(c, { team: s.team, staffId: s.staffId, note: s.why, by: b.by || 'Admin', role: 'admin', auto: true }); }
+  send(res, 200, { routed: open.length });
+});
+
+// Patient-facing view of their own record: no triage maths, research or staff-only notes.
+route('GET', '/api/me/:id', (req, res, { id }) => {
+  const p = patientSummary(id); if (!p) return send(res, 404, { error: 'No record yet' });
+  const pub = (c) => ({
+    id: c.id, createdAt: c.createdAt, status: c.status,
+    complaint: c.intake?.chief_complaint || '', intake: { onset: c.intake?.onset, severity: c.intake?.severity, allergies: c.intake?.allergies, medications: c.intake?.medications, medical_history: c.intake?.medical_history },
+    urgency: c.triage?.status === 'done' ? (c.emergencyFlag ? 'emergency' : c.triage.urgency) : null,
+    with: c.assignment ? { team: c.assignment.teamLabel, icon: routing.TEAMS[c.assignment.team]?.icon, sla: routing.TEAMS[c.assignment.team]?.sla, name: c.assignment.staffName, role: c.assignment.staffRole, at: c.assignment.at } : null,
+    media: (c.media || []).map((m) => ({ url: m.url, kind: m.kind, bodyPart: m.bodyPart })),
+    replies: (c.replies || []).filter((r) => r.status === 'ready').map((r) => ({ id: r.id, text: r.text, videoUrl: r.dubbedVideoUrl || r.videoUrl, audioUrl: r.audioUrl, at: r.createdAt || r.at })),
+    booked: c.booked || null,
+  });
+  send(res, 200, {
+    id, name: p.name, age: p.age, sex: p.sex, location: p.location,
+    contact: { phone: p.admin?.phone || p.phone || '', email: p.admin?.email || p.email || '' },
+    health: p.health, visits: p.visits, firstSeen: p.firstSeen,
+    cases: p.cases.map(pub),
+    appointments: appointmentsFor(id).items.filter((a) => a.kind === 'booked'),
+  });
+});
 
 route('POST', '/api/cases/:id/retriage', async (req, res, { id }) => {
   const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
@@ -407,6 +513,7 @@ function patientSummary(id) {
   return {
     id, ...latest.patient, patientId: id,
     admin: db.patients[id] || {},
+    research: db.patients[id]?.research || null,
     firstSeen: cases[cases.length - 1].createdAt, lastSeen: latest.createdAt,
     visits: cases.length,
     lastComplaint: latest.intake?.chief_complaint || '',
@@ -537,7 +644,7 @@ route('POST', '/api/stt', async (req, res) => {
   } catch (e) { send(res, 502, { error: e.message }); }
 });
 
-route('POST', '/api/reset', (req, res) => { db.cases = cfg().seed ? seedCases() : []; save(); broadcast('reset', {}); send(res, 200, { ok: true }); });
+route('POST', '/api/reset', (req, res) => { db.cases = cfg().seed ? seedCases() : []; db.cases.forEach(refreshSuggestion); save(); broadcast('reset', {}); send(res, 200, { ok: true }); });
 
 // ---------------------------------------------------------------- server
 const server = http.createServer(async (req, res) => {

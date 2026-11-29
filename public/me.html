@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FirstLook · My dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%236d6afe'/><circle cx='50' cy='50' r='18' fill='white'/></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/css/app.css" />
+<style>
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 26px 22px 60px; }
+  .hello { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .hello h1 { font-size: 32px; letter-spacing: -0.03em; margin: 0; }
+  .hello p { margin: 2px 0 0; color: var(--muted); }
+  .hello .spacer { flex: 1; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+  .col { display: grid; gap: 18px; }
+  .active-h { display: flex; align-items: flex-start; gap: 12px; }
+  .active-h h2 { font-size: 21px; margin: 0; letter-spacing: -0.02em; }
+  .active-h .sub { font-size: 13.5px; color: var(--muted); }
+  .track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 20px 0 6px; position: relative; }
+  .track .ln { position: absolute; top: 15px; left: 12.5%; right: 12.5%; height: 3px; background: var(--line); border-radius: 3px; }
+  .track .ln i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s var(--ease); }
+  .tst { display: grid; justify-items: center; text-align: center; gap: 4px; position: relative; z-index: 1; }
+  .tst .b { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--line-2); font-weight: 800; font-size: 13px; color: var(--dim); }
+  .tst.done .b { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tst.now .b { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
+  .tst b { font-size: 13px; } .tst span { font-size: 12px; color: var(--muted); max-width: 150px; }
+  .with { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 18px; background: linear-gradient(135deg, var(--accent-soft), var(--accent-2-soft)); margin-top: 16px; }
+  .with .ic { width: 50px; height: 50px; border-radius: 16px; background: var(--surface); display: grid; place-items: center; font-size: 24px; box-shadow: var(--shadow-sm); }
+  .with b { display: block; font-size: 16px; } .with span { font-size: 13.5px; color: var(--muted); }
+  .msg { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .msg:first-of-type { border-top: 0; padding-top: 0; }
+  .msg video { width: 100%; max-height: 300px; border-radius: 16px; background: #000; }
+  .msg p { margin: 0; font-size: 14.5px; }
+  .msg small { color: var(--dim); font-size: 12px; }
+  .appt { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .appt:first-of-type { border-top: 0; padding-top: 0; }
+  .cal { width: 50px; text-align: center; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); flex: none; }
+  .cal small { display: block; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 800; padding: 2px 0; }
+  .cal b { display: block; font-size: 19px; padding: 3px 0; }
+  .appt .t b { display: block; font-size: 14.5px; } .appt .t span { font-size: 13px; color: var(--muted); }
+  .hgroup { margin-bottom: 12px; }
+  .hgroup small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  .hchip { display: inline-block; padding: 5px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13px; font-weight: 700; margin: 0 5px 5px 0; }
+  .hchip.warn { background: #fff3e0; color: #a0461a; }
+  .past { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .past:first-of-type { border-top: 0; }
+  .past time { font-size: 12.5px; color: var(--dim); font-family: var(--mono); }
+  .past span { font-size: 12.5px; color: var(--muted); display: block; }
+  .gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .gal img, .gal video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+  .contact-row { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 6px 0; }
+  .contact-row input { flex: 1; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--line); font: inherit; font-size: 14px; }
+  .help { background: #101828; color: #fff; border: 0; }
+  .help .card-title { color: rgba(255,255,255,.55); }
+  .help p { margin: 0 0 8px; font-size: 14px; color: rgba(255,255,255,.85); }
+  .help a { color: #5ee6cf; font-weight: 800; }
+  .find { max-width: 440px; margin: 10vh auto; }
+  .find input { width: 100%; padding: 12px 14px; border-radius: 13px; border: 1px solid var(--line); font: inherit; margin-bottom: 10px; }
+  .badge-new { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--emergency); color: #fff; margin-left: 6px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .track { grid-template-columns: repeat(2, 1fr); row-gap: 16px; } .track .ln { display: none; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" title="FirstLook home"><div class="brand-mark"></div><span>FirstLook</span><small>My health</small></a>
+  <div class="spacer"></div>
+  <span class="pill" id="who" style="display:none"></span>
+  <a class="btn btn-sm btn-ghost" href="#" id="switch" style="display:none">Not you?</a>
+</header>
+<div class="wrap" id="app"><div class="skeleton" style="height:40px;width:40%"></div><div class="skeleton" style="height:180px"></div></div>
+<script type="module" src="/js/me.js"></script>
+</body>
+</html>

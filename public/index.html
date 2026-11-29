@@ -45,11 +45,16 @@
   @keyframes rise { from { opacity: 0; transform: translateY(24px) scale(.98); } }
   .glass h2 { font-size: 24px; letter-spacing: -0.03em; }
   .glass .sub { color: rgba(255,255,255,.65); font-size: 14px; margin-top: 4px; }
-  .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 5px; border-radius: 16px; background: rgba(0,0,0,.28); margin: 20px 0 18px; }
+  .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 5px; border-radius: 16px; background: rgba(0,0,0,.28); margin: 20px 0 18px; }
   .tabs button { position: relative; z-index: 1; border: 0; background: none; padding: 11px 10px; font-weight: 700; font-size: 14.5px; color: rgba(255,255,255,.65); cursor: pointer; border-radius: 12px; transition: color .25s; }
   .tabs button[aria-selected="true"] { color: #0b1018; }
-  .tabs .slider { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 12px; background: #fff; box-shadow: 0 8px 22px -8px rgba(0,0,0,.5); transition: transform .4s var(--ease); }
+  .tabs .slider { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(33.333% - 3.33px); border-radius: 12px; background: #fff; box-shadow: 0 8px 22px -8px rgba(0,0,0,.5); transition: transform .4s var(--ease); }
   .tabs[data-tab="gp"] .slider { transform: translateX(100%); }
+  .tabs[data-tab="admin"] .slider { transform: translateX(200%); }
+  .tabs button { font-size: 13.5px !important; padding: 11px 6px !important; }
+  .mine { display: block; text-align: center; margin-top: 12px; font-size: 13.5px; font-weight: 700; color: rgba(255,255,255,.85); }
+  .perm { display: grid; gap: 6px; font-size: 12.5px; color: rgba(255,255,255,.7); margin: 2px 0 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
+  .perm b { color: #fff; }
   form.pane { display: grid; gap: 13px; }
   form.pane.hidden { display: none; }
   .f label { display: block; font-size: 12.5px; font-weight: 700; color: rgba(255,255,255,.72); margin-bottom: 6px; letter-spacing: .01em; }
@@ -115,7 +120,8 @@
     <div class="tabs" role="tablist" data-tab="patient" id="tabs">
       <div class="slider"></div>
       <button role="tab" aria-selected="true" aria-controls="patient-pane" id="tab-patient" type="button">🙋 Patient</button>
-      <button role="tab" aria-selected="false" aria-controls="gp-pane" id="tab-gp" type="button">🩺 GP / Clinician</button>
+      <button role="tab" aria-selected="false" aria-controls="gp-pane" id="tab-gp" type="button">🩺 GP</button>
+      <button role="tab" aria-selected="false" aria-controls="admin-pane" id="tab-admin" type="button">🗂️ Admin</button>
     </div>
 
     <!-- Patient -->
@@ -139,6 +145,7 @@
         </button>
       </div>
       <div class="err" id="p-err" role="alert"></div>
+      <a class="mine" href="/me" id="my-dash">📋 Already sent a request? Open my dashboard →</a>
     </form>
 
     <!-- GP -->
@@ -146,8 +153,17 @@
       <div class="f"><label for="g-name">Your name</label><input id="g-name" name="name" required placeholder="Dr Amara Khan" autocomplete="name" /></div>
       <div class="f"><label for="g-title">Role and practice</label><input id="g-title" name="title" placeholder="GP · FirstLook Clinic" /></div>
       <div class="f"><label for="g-code">Practice code</label><input id="g-code" name="code" placeholder="Any code works in this prototype" autocomplete="off" /></div>
+      <div class="perm"><span><b>Full access:</b> every patient, triage, research brief and record.</span><span>Reply by video, book appointments, and transfer requests to another team.</span></div>
       <button class="primary" type="submit">Open the clinic console →</button>
       <div class="note">Prototype sign-in: there are no real accounts yet, so use fake patient data only.</div>
+    </form>
+
+    <!-- Admin -->
+    <form class="pane hidden" id="admin-pane" role="tabpanel" aria-labelledby="tab-admin" autocomplete="on">
+      <div class="f"><label for="a-name">Your name</label><input id="a-name" name="name" required placeholder="Sam Patel" autocomplete="name" /></div>
+      <div class="f"><label for="a-role">Role</label><select id="a-role" name="role"><option>Practice manager</option><option>Care navigator</option><option>Operations lead</option></select></div>
+      <div class="perm"><span><b>Full access:</b> every request, patient record and audit trail.</span><span>Send each request to the right team or professional, manage staff and caseloads.</span></div>
+      <button class="primary" type="submit">Open the admin dashboard →</button>
     </form>
 
     <div class="divider">or</div>
@@ -206,15 +222,24 @@
   // --- tabs
   const setTab = (t) => {
     $('#tabs').dataset.tab = t;
-    $('#tab-patient').setAttribute('aria-selected', t === 'patient');
-    $('#tab-gp').setAttribute('aria-selected', t === 'gp');
-    $('#patient-pane').classList.toggle('hidden', t !== 'patient');
-    $('#gp-pane').classList.toggle('hidden', t !== 'gp');
-    history.replaceState(null, '', t === 'gp' ? '#gp' : '#');
+    for (const k of ['patient', 'gp', 'admin']) {
+      $(`#tab-${k}`).setAttribute('aria-selected', t === k);
+      $(`#${k}-pane`).classList.toggle('hidden', t !== k);
+    }
+    history.replaceState(null, '', t === 'patient' ? '#' : `#${t}`);
   };
-  $('#tab-patient').onclick = () => setTab('patient');
-  $('#tab-gp').onclick = () => setTab('gp');
-  if (location.hash === '#gp') setTab('gp');
+  for (const k of ['patient', 'gp', 'admin']) $(`#tab-${k}`).onclick = () => setTab(k);
+  if (['#gp', '#admin'].includes(location.hash)) setTab(location.hash.slice(1));
+
+  // --- admin form
+  const savedAdmin = JSON.parse(localStorage.getItem('fl_admin') || 'null');
+  if (savedAdmin) { $('#a-name').value = savedAdmin.name || ''; $('#a-role').value = savedAdmin.role || 'Practice manager'; }
+  $('#admin-pane').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('#a-name').value.trim(); if (!name) return;
+    localStorage.setItem('fl_admin', JSON.stringify({ name, role: $('#a-role').value }));
+    location.href = '/admin';
+  });
 
   // --- demo: both screens side by side
   $('#demo-both').onclick = (e) => {
