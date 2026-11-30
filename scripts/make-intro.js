@@ -12,7 +12,7 @@ const veed = await import('../lib/veed.js');
 const { publicUrlFor } = await import('../lib/publish.js');
 
 if (!C.elevenKey || !C.veedKey) { console.error('\n  Needs ELEVENLABS_API_KEY and VEED_API_KEY in .env\n'); process.exit(1); }
-const text = process.argv.slice(2).join(' ') || "Hi, I'm Ava, the nurse at FirstLook. I'll ask you a few quick questions, and if anything is visible I'll ask for a photo. Then a real doctor will look at it today.";
+const text = process.argv.slice(2).join(' ') || "Hi, I'm Ava, the nurse at Nura Health. I'll ask you a few quick questions, and if anything is visible I'll ask for a photo. Then a real doctor will look at it today.";
 
 fs.mkdirSync('public/media', { recursive: true });
 console.log('\n  1/3 Generating Ava\'s voice with ElevenLabs…');

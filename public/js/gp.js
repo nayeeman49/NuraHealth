@@ -1,5 +1,5 @@
-// FirstLook GP Command Centre. Reads the demo patient panel (/demo/panel.json, all fictional)
-// and merges in live FirstLook triage cases from /api/cases. No build step.
+// Nura Health GP Command Centre. Reads the demo patient panel (/demo/panel.json, all fictional)
+// and merges in live Nura Health triage cases from /api/cases. No build step.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -103,7 +103,9 @@ const MODE = { in_person: ['person', 'Face to face'], phone: ['phone', 'Telephon
 const URG = { emergency: ['Emergency', 'var(--red)'], urgent: ['Urgent', 'var(--orange)'], routine: ['Routine', 'var(--amber)'], self_care: ['Self-care', 'var(--green)'] };
 const todayList = () => S.panel.patients.filter((p) => p.today).sort((a, b) => toMin(a.today.time) - toMin(b.today.time));
 const inboxOpen = () => S.panel.inbox.filter((i) => !L('done')[i.id]);
-const liveWaiting = () => S.live.filter((c) => c.status !== 'replied');
+const isCleared = (c) => !!L('cleared')[c.id];
+const isClosed = (c) => ['replied', 'closed'].includes(c.status);
+const liveWaiting = () => S.live.filter((c) => !isClosed(c) && !isCleared(c));
 
 // ---------------------------------------------------------------- charts
 function spark(vals, color = 'var(--accent)', w = 74, h = 30) {
@@ -181,7 +183,7 @@ function render() {
   renderNav();
   const v = VIEWS.find((x) => x[0] === S.view);
   $('#view-title').textContent = v[1];
-  const subs = { overview: `${S.panel.practice.name} · list size ${S.panel.practice.listSize.toLocaleString()}`, schedule: `${todayList().length} appointments · ${S.doc.name}`, patients: `${S.panel.patients.length} patients in demo panel`, inbox: `${inboxOpen().length} items to action`, triage: 'Patients checked in through the FirstLook nurse agent', analytics: 'Practice performance · last 12 weeks' };
+  const subs = { overview: `${S.panel.practice.name} · list size ${S.panel.practice.listSize.toLocaleString()}`, schedule: `${todayList().length} appointments · ${S.doc.name}`, patients: `${S.panel.patients.length} patients in demo panel`, inbox: `${inboxOpen().length} items to action`, triage: 'Patients checked in through the Nura Health nurse agent', analytics: 'Practice performance · last 12 weeks' };
   $('#view-sub').textContent = subs[S.view];
   $('#content').innerHTML = ({ overview: vOverview, schedule: vSchedule, patients: vPatients, inbox: vInbox, triage: vTriage, analytics: vAnalytics })[S.view]();
   if (S.drawer) renderDrawer();
@@ -209,7 +211,7 @@ function vOverview() {
   <div class="kpis">
     ${kpi('cal', 'var(--accent)', `${done}<span class="muted" style="font-size:15px">/${t.length}</span>`, 'Appointments seen', '', [8, 12, 15, 11, 18, 21, 19, 24], 'schedule')}
     ${kpi('users', 'var(--green)', waiting.length, 'In waiting room', waiting.length > 2 ? 'busy' : '', [1, 3, 2, 4, 2, 3, waiting.length], 'schedule')}
-    ${kpi('pulse', 'var(--red)', lw.length, 'Live FirstLook triage', urgent ? `${urgent} urgent` : '', [2, 4, 3, 6, 5, 7, lw.length], 'triage')}
+    ${kpi('pulse', 'var(--red)', lw.length, 'Live Nura Health triage', urgent ? `${urgent} urgent` : '', [2, 4, 3, 6, 5, 7, lw.length], 'triage')}
     ${kpi('inbox', 'var(--violet)', inb.length, 'Inbox to action', hiInb ? `${hiInb} high` : '', [60, 54, 58, 49, 52, 47, inb.length], 'inbox')}
     ${kpi('pill', 'var(--blue)', rx, 'Repeat requests', '', [14, 18, 11, 16, 13, 15, rx], 'inbox')}
     ${kpi('alert', 'var(--orange)', gaps, 'Overdue care gaps', '', [80, 76, 71, 69, 64, 61, gaps], 'analytics')}
@@ -221,8 +223,8 @@ function vOverview() {
         <div class="list">${upcoming.map((p) => `<div class="li" data-open="${p.id}"><span class="time">${p.today.time}</span><div style="display:flex;gap:10px;align-items:center;min-width:0">${av(p, 36)}<div class="t"><b>${esc(p.name)} <em class="ag" style="font-style:normal">${p.age}${sexL(p.sex)}</em></b><span>${esc(p.today.reason)}</span></div></div><div class="r"><span class="mode-ic" title="${MODE[p.today.mode][1]}" style="display:inline-grid">${ic(MODE[p.today.mode][0])}</span><br><span class="st ${apptStatus(p)}">${ST_LABEL[apptStatus(p)]}</span></div></div>`).join('') || '<div class="empty">Clear for the rest of the session</div>'}</div></div>
     </div>
     <div class="ov-col">
-      <div class="card fade-in"><div class="card-h"><h3>Live triage</h3><span class="chip live red"><span class="d"></span>FirstLook</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-view="triage">All →</button></div>
-        <div class="list">${lw.slice(0, 5).map(triageLi).join('') || `<div class="empty">${S.liveErr ? 'Start the FirstLook server to see live check-ins' : 'No patients waiting in triage'}</div>`}</div></div>
+      <div class="card fade-in"><div class="card-h"><h3>Live triage</h3><span class="chip live red"><span class="d"></span>Nura Health</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-view="triage">All →</button></div>
+        <div class="list">${lw.slice(0, 5).map(triageLi).join('') || `<div class="empty">${S.liveErr ? 'Start the Nura Health server to see live check-ins' : 'No patients waiting in triage'}</div>`}</div></div>
       <div class="card fade-in"><div class="card-h"><h3>Inbox</h3><span class="sub">${inb.length} open</span><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-view="inbox">Open →</button></div>
         <div class="list">${inb.slice(0, 5).map((i) => { const p = P(i.pid); return `<div class="li" data-ib="${i.id}">${av(p, 34)}<div class="t"><b>${kindTag(i.kind)}${esc(p.name)}</b><span>${esc(i.title)}</span></div><div class="r">${agoMins(i.mins)}${i.priority === 'high' ? '<br><span class="chip red" style="margin-top:3px">High</span>' : ''}</div></div>`; }).join('')}</div></div>
     </div>
@@ -338,18 +340,66 @@ function ibDetail(i) {
 }
 
 // ---------------------------------------------------------------- live triage
+const URANK = { emergency: 0, urgent: 1, routine: 2, self_care: 3 };
+const patKey = (c) => c.patientId || (c.patient?.phone || '').replace(/\D/g, '').slice(-10) || (c.patient?.name || c.id).trim().toLowerCase();
+const T = () => (S.local.tri ||= { mode: 'cards', show: 'open', q: '' });
+function triList() {
+  const t = T(), q = t.q.trim().toLowerCase();
+  return S.live.filter((c) => {
+    if (t.show === 'cleared') { if (!isCleared(c)) return false; }
+    else { if (isCleared(c)) return false; if (t.show === 'open' && isClosed(c)) return false; if (t.show === 'closed' && !isClosed(c)) return false; }
+    if (!q) return true;
+    return [c.id, c.patient?.name, c.patient?.phone, c.patient?.location, c.intake?.chief_complaint].some((v) => String(v || '').toLowerCase().includes(q));
+  });
+}
+function triClear(ids, label) {
+  if (!ids.length) return toast('Nothing to clear');
+  const now = Date.now(); ids.forEach((id) => (L('cleared')[id] = now)); persist();
+  S.lastCleared = ids; render();
+  toastUndo(label || `${ids.length} card${ids.length > 1 ? 's' : ''} cleared from the board`);
+}
+function triRestore(ids) { ids.forEach((id) => delete L('cleared')[id]); persist(); render(); toast(`${ids.length} card${ids.length > 1 ? 's' : ''} restored`); }
+function toastUndo(msg) {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `${ic('check', 2.6).replace('<svg', '<svg width="16" height="16"')}<span>${esc(msg)}</span><button class="btn btn-sm" data-act="tri-undo" style="margin-left:10px;pointer-events:auto">Undo</button>`;
+  $('#toasts').appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 6000);
+}
 function vTriage() {
-  if (S.liveErr && !S.live.length) return `<div class="card empty" style="padding:60px">${ic('pulse')}<h3 style="margin:10px 0 4px;color:var(--text)">Live triage needs the FirstLook server</h3>Run <span class="mono">npm start</span> and open this page at <span class="mono">localhost:3000/gp.html</span>.</div>`;
+  if (S.liveErr && !S.live.length) return `<div class="card empty" style="padding:60px">${ic('pulse')}<h3 style="margin:10px 0 4px;color:var(--text)">Live triage needs the Nura Health server</h3>Run <span class="mono">npm start</span> and open this page at <span class="mono">localhost:3000/gp.html</span>.</div>`;
+  const t = T(), list = triList();
+  const board = S.live.filter((c) => !isCleared(c));
   const by = { emergency: [], urgent: [], routine: [], self_care: [], waiting: [] };
-  S.live.forEach((c) => (by[c.triage?.urgency] || by.waiting).push(c));
+  board.filter((c) => !isClosed(c)).forEach((c) => (by[c.triage?.urgency] || by.waiting).push(c));
   const counts = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.length]));
-  const card = (c) => { const u = URG[c.triage?.urgency] || ['Awaiting triage', 'var(--dim)']; const pr = c.triage?.probabilities || {}; return `<div class="card tcard fade-in" style="--c:${u[1]}"><div style="display:flex;align-items:center;gap:8px"><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)"><span class="d"></span>${u[0]}</span>${c.status === 'replied' ? '<span class="chip green">Replied</span>' : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Ava</span>' : ''}<span class="spacer"></span><span class="mono dim" style="font-size:11.5px">${esc(c.id)} · ${timeAgo(c.createdAt)}</span></div>
+  const nOpen = board.filter((c) => !isClosed(c)).length, nClosed = board.filter(isClosed).length, nCleared = S.live.filter(isCleared).length;
+  const clr = (id) => t.show === 'cleared'
+    ? `<button class="btn btn-sm" data-act="tri-restore" data-cid="${esc(id)}" title="Put back on the board">Restore</button>`
+    : `<button class="icon-btn tri-x" data-act="tri-clear" data-cid="${esc(id)}" title="Clear from the board (the record is kept)">${ic('x')}</button>`;
+  const card = (c) => { const u = URG[c.triage?.urgency] || ['Awaiting triage', 'var(--dim)']; const pr = c.triage?.probabilities || {}; const sib = S.live.filter((x) => x.id !== c.id && patKey(x) === patKey(c) && !isCleared(x)).length; return `<div class="card tcard fade-in${isClosed(c) ? ' done' : ''}" style="--c:${u[1]};cursor:pointer" data-live="${esc(c.id)}"><div style="display:flex;align-items:center;gap:8px"><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)"><span class="d"></span>${u[0]}</span>${c.status === 'replied' ? '<span class="chip green">Replied</span>' : ''}${c.status === 'closed' ? '<span class="chip">Closed</span>' : ''}${c.status === 'in_review' ? '<span class="chip blue">In review</span>' : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Ava</span>' : ''}<span class="spacer"></span><span class="mono dim" style="font-size:11.5px;white-space:nowrap">${esc(c.id)} · ${timeAgo(c.createdAt)}</span>${clr(c.id)}</div>
     <h4 style="margin-top:10px">${esc(c.patient?.name || 'Patient')} <em class="ag" style="font-style:normal">${esc(c.patient?.age || '')}${c.patient?.sex ? ' ' + esc(c.patient.sex[0].toUpperCase()) : ''} · ${esc(c.patient?.location || '')}</em></h4>
     <b style="font-size:14px;display:block;margin-top:6px">${esc(c.intake?.chief_complaint || 'Intake in progress')}</b><p>${esc(c.intake?.summary || '')}</p>
     ${Object.keys(pr).length ? `<div class="probbar">${['emergency', 'urgent', 'routine', 'self_care'].map((k) => `<i style="width:${(pr[k] || 0) * 100}%;background:${URG[k][1]}" title="${URG[k][0]} ${Math.round((pr[k] || 0) * 100)}%"></i>`).join('')}</div>` : ''}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.intake?.allergies && !/none/i.test(c.intake.allergies) ? `<span class="chip red">${esc(c.intake.allergies)}</span>` : ''}${c.triage?.specialty ? `<span class="chip violet">${esc(c.triage.specialty.replace(/_/g, ' '))}</span>` : ''}${c.media?.length ? `<span class="chip blue">${c.media.length} photo${c.media.length > 1 ? 's' : ''}</span>` : ''}<span class="spacer"></span><a class="btn btn-sm" href="/doctor#${esc(c.id)}" target="_blank">Open case ${ic('share')}</a></div></div>`; };
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${c.intake?.allergies && !/none/i.test(c.intake.allergies) ? `<span class="chip red">${esc(c.intake.allergies)}</span>` : ''}${c.triage?.specialty ? `<span class="chip violet">${esc(c.triage.specialty.replace(/_/g, ' '))}</span>` : ''}${c.media?.length ? `<span class="chip blue">${c.media.length} photo${c.media.length > 1 ? 's' : ''}</span>` : ''}${sib ? `<span class="chip" data-act="tri-group" title="Show all requests from this patient">+${sib} more from this patient</span>` : ''}<span class="spacer"></span><button class="btn btn-sm btn-accent" data-act="case" data-cid="${esc(c.id)}">Open case</button></div></div>`; };
+
+  // group by patient
+  const groups = new Map(); list.forEach((c) => { const k = patKey(c); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+  const G = [...groups.values()].map((cs) => { cs.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); const top = cs.reduce((m, c) => ((URANK[c.triage?.urgency] ?? 9) < (URANK[m.triage?.urgency] ?? 9) ? c : m), cs[0]); return { cs, top, latest: cs[0] }; })
+    .sort((a, b) => (URANK[a.top.triage?.urgency] ?? 9) - (URANK[b.top.triage?.urgency] ?? 9) || new Date(b.latest.createdAt) - new Date(a.latest.createdAt));
+  const gcard = ({ cs, top, latest }) => { const u = URG[top.triage?.urgency] || ['Awaiting triage', 'var(--dim)']; const p = latest.patient || {}; const ids = cs.map((c) => c.id); const older = ids.slice(1);
+    return `<div class="card tcard pgroup fade-in" style="--c:${u[1]}"><div style="display:flex;align-items:center;gap:10px"><span class="pg-av" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 14%, transparent)">${esc((p.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span><div style="flex:1;min-width:0"><h4>${esc(p.name || 'Patient')} <em class="ag" style="font-style:normal">${esc(p.age || '')}${p.sex ? ' ' + esc(p.sex[0].toUpperCase()) : ''} · ${esc(p.location || '')}</em></h4><span class="dim" style="font-size:12px;font-weight:600">${cs.length} request${cs.length > 1 ? 's' : ''} · latest ${timeAgo(latest.createdAt)}${p.phone ? ` · ${esc(p.phone)}` : ''}</span></div><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)" title="Highest priority among these requests"><span class="d"></span>${u[0]}</span></div>
+      <div class="pg-list">${cs.slice(0, 6).map((c) => { const cu = URG[c.triage?.urgency] || ['Waiting', 'var(--dim)']; return `<div class="pg-row" data-live="${esc(c.id)}"><i style="background:${cu[1]}"></i><div><b>${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Ava now' : 'Intake in progress'))}</b><span class="mono">${esc(c.id)} · ${timeAgo(c.createdAt)}${isClosed(c) ? ' · closed' : ''}</span></div>${clr(c.id)}</div>`; }).join('')}${cs.length > 6 ? `<div class="dim" style="font-size:12px;padding:6px 10px">+${cs.length - 6} older request${cs.length - 6 > 1 ? 's' : ''}</div>` : ''}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${t.show === 'cleared' ? `<button class="btn btn-sm" data-act="tri-restore" data-cids="${esc(ids.join(','))}">Restore all ${cs.length}</button>` : `${older.length ? `<button class="btn btn-sm" data-act="tri-clear" data-cids="${esc(older.join(','))}" title="Keep only the most recent request on the board">Clear ${older.length} older</button>` : ''}<button class="btn btn-sm" data-act="tri-clear" data-cids="${esc(ids.join(','))}">Clear all</button>`}<span class="spacer"></span><button class="btn btn-sm btn-accent" data-act="case" data-cid="${esc(latest.id)}">Open latest</button></div></div>`; };
+
+  const seg = (key, opts) => `<div class="seg">${opts.map(([v, l, n]) => `<button class="${t[key] === v ? 'on' : ''}" data-tri="${key}:${v}">${l}${n != null ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
+  const closedVisible = list.filter(isClosed).map((c) => c.id);
+  const dupIds = [...groups.values()].flatMap((cs) => cs.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(1).map((c) => c.id));
+  const bar = `<div class="tri-bar">${seg('mode', [['cards', 'All cards'], ['patient', 'By patient']])}${seg('show', [['open', 'Open', nOpen], ['closed', 'Closed', nClosed], ['all', 'All', nOpen + nClosed], ['cleared', 'Cleared', nCleared]])}<input id="triq" class="inp" placeholder="Search name, phone, ID or complaint" value="${esc(t.q)}"><span class="spacer"></span>${t.show === 'cleared'
+    ? (nCleared ? `<button class="btn" data-act="tri-restore" data-cids="${esc(list.map((c) => c.id).join(','))}">Restore all</button>` : '')
+    : `${closedVisible.length ? `<button class="btn" data-act="tri-clear" data-cids="${esc(closedVisible.join(','))}" title="Remove closed and replied requests from the board">Clear closed <span class="n">${closedVisible.length}</span></button>` : ''}${dupIds.length ? `<button class="btn" data-act="tri-clear" data-cids="${esc(dupIds.join(','))}" title="Keep only each patient's most recent request">Clear repeats <span class="n">${dupIds.length}</span></button>` : ''}${list.length ? `<button class="btn ${S.triArm ? 'btn-danger' : ''}" data-act="tri-clear-all">${S.triArm ? `Click again to clear ${list.length}` : 'Clear board'}</button>` : ''}`}</div>`;
+  const empty = t.show === 'cleared' ? 'Nothing cleared. Cards you clear go here so you can restore them.' : t.q ? 'No requests match that search.' : t.show === 'open' ? 'All clear. No open Nura Health requests.' : 'No Nura Health check-ins yet. Open /patient to start one.';
   return `<div class="kpis" style="grid-template-columns:repeat(5,1fr)">${['emergency', 'urgent', 'routine', 'self_care', 'waiting'].map((k) => `<div class="card kpi" style="--c:${URG[k]?.[1] || 'var(--dim)'};cursor:default"><b style="color:${URG[k]?.[1] || 'var(--muted)'}">${counts[k]}</b><span>${URG[k]?.[0] || 'Awaiting triage'}</span></div>`).join('')}</div>
-    <div class="tri-grid">${S.live.map(card).join('') || '<div class="card empty">No FirstLook check-ins yet. Open /patient to start one.</div>'}</div>`;
+    ${bar}
+    <div class="tri-grid">${(t.mode === 'patient' ? G.map(gcard) : list.map(card)).join('') || `<div class="card empty">${empty}</div>`}</div>`;
 }
 
 // ---------------------------------------------------------------- analytics
@@ -364,7 +414,7 @@ function vAnalytics() {
   const bands = ['0–17', '18–39', '40–64', '65–79', '80+'], band = (x) => (x < 18 ? 0 : x < 40 ? 1 : x < 65 ? 2 : x < 80 ? 3 : 4);
   const pyr = bands.map((_, i) => ({ f: ps.filter((p) => p.sex === 'F' && band(p.age) === i).length, m: ps.filter((p) => p.sex === 'M' && band(p.age) === i).length })), pm = Math.max(...pyr.flatMap((x) => [x.f, x.m]));
   const kp = (label, v, d, c) => `<div class="card kpi" style="cursor:default;--c:${c}"><b>${v}</b><span>${label}</span><span class="delta">${d}</span></div>`;
-  return `<div class="kpis" style="grid-template-columns:repeat(5,1fr)">${kp('Appointments this week', sum(tot), `${sum(tot) >= sum(prev) ? '▲' : '▼'} ${Math.abs(sum(tot) - sum(prev))}`, 'var(--accent)')}${kp('Did-not-attend rate', tot.dna + '%', tot.dna < prev.dna ? '▼ improving' : '▲ watch', tot.dna < prev.dna ? 'var(--green)' : 'var(--orange)')}${kp('Online consultations', tot.online, `${Math.round((tot.online / sum(tot)) * 100)}% of total`, 'var(--violet)')}${kp('Days to routine appt', '6.4', '▼ 1.1 vs last month', 'var(--green)')}${kp('FirstLook check-ins', S.live.length, 'live this session', 'var(--red)')}</div>
+  return `<div class="kpis" style="grid-template-columns:repeat(5,1fr)">${kp('Appointments this week', sum(tot), `${sum(tot) >= sum(prev) ? '▲' : '▼'} ${Math.abs(sum(tot) - sum(prev))}`, 'var(--accent)')}${kp('Did-not-attend rate', tot.dna + '%', tot.dna < prev.dna ? '▼ improving' : '▲ watch', tot.dna < prev.dna ? 'var(--green)' : 'var(--orange)')}${kp('Online consultations', tot.online, `${Math.round((tot.online / sum(tot)) * 100)}% of total`, 'var(--violet)')}${kp('Days to routine appt', '6.4', '▼ 1.1 vs last month', 'var(--green)')}${kp('Nura Health check-ins', S.live.length, 'live this session', 'var(--red)')}</div>
   <div class="an-grid">
     <div class="card"><div class="card-h"><h3>Appointments by type</h3><span class="sub">weekly</span><span class="spacer"></span><div class="legend"><span><i style="background:var(--accent)"></i>Face to face</span><span><i style="background:var(--violet)"></i>Telephone</span><span><i style="background:var(--blue)"></i>Video</span><span><i style="background:var(--pink)"></i>Online</span></div></div>${stackedBars(rows, ['Face to face', 'Telephone', 'Video', 'Online'], ['var(--accent)', 'var(--violet)', 'var(--blue)', 'var(--pink)'])}</div>
     <div class="card"><div class="card-h"><h3>Did-not-attend rate</h3><span class="sub">target under 5%</span></div>${lineChart({ series: [{ name: 'DNA', color: 'var(--orange)', pts: W.map((w) => ({ x: w.w * 7, y: w.dna })) }], band: [0, 5], unit: '%', h: 200, yMin: 0 })}</div>
@@ -481,6 +531,88 @@ function dConsult(p) {
     <div class="card"><div class="card-h"><h3>Previous note</h3></div>${p.encounters[0] ? `<div class="tl">${tlItem(timelineItems(p).find((e) => e.kind === 'consult'))}</div>` : '<div class="empty">No previous notes</div>'}</div></div></div>`;
 }
 
+
+// ---------------------------------------------------------------- live case view (a Nura Health request, opened in place)
+const ROLE_L = { agent: 'Ava', user: 'Patient' };
+function openCase(id) { if (S.drawer) closeDrawer(); S.case = { id, tab: S.case?.id === id ? S.case.tab : 'summary', hist: null }; try { history.replaceState(null, '', '#case=' + encodeURIComponent(id)); } catch {} renderCase(); loadCaseHistory(); }
+function closeCase() { S.case = null; $('#case-root')?.remove(); try { history.replaceState(null, '', '#' + S.view); } catch {} }
+async function loadCaseHistory() {
+  const c = S.live.find((x) => x.id === S.case?.id); if (!c?.patientId) return;
+  try {
+    const [p, a] = await Promise.all([fetch(`/api/patients/${encodeURIComponent(c.patientId)}`).then((r) => r.json()), fetch(`/api/patients/${encodeURIComponent(c.patientId)}/appointments`).then((r) => r.json())]);
+    if (S.case?.id === c.id) { S.case.hist = { p, appts: (a.items || []).filter((x) => x.kind === 'booked') }; renderCase(); }
+  } catch {}
+}
+async function capi(url, method = 'GET', body) { const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }
+async function refreshCase() { await pollLive(); await loadCaseHistory(); renderCase(); }
+async function caseStatus(id, st) { try { await capi(`/api/cases/${id}`, 'PATCH', { status: st }); await refreshCase(); toast(st === 'closed' ? 'Request closed' : st === 'in_review' ? 'Marked as in review' : 'Status updated'); } catch (e) { toast(e.message); } }
+async function caseReopen(id) { try { await capi(`/api/cases/${id}/reopen`, 'POST', {}); await refreshCase(); toast('Request reopened'); } catch (e) { toast(e.message); } }
+async function caseAppt(id, aid, st) { const c = S.live.find((x) => x.id === id); try { await capi(`/api/patients/${encodeURIComponent(c.patientId)}/appointments/${aid}`, 'POST', { status: st }); await refreshCase(); toast(`Appointment ${st}`); } catch (e) { toast(e.message); } }
+function caseBook(id) {
+  const c = S.live.find((x) => x.id === id); if (!c?.patientId) return toast('This request has no patient record yet');
+  const d0 = nextDays()[0], iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  modal({ title: 'Book appointment', sub: `${esc(c.patient?.name)} · from request ${esc(c.id)}`, ok: 'Book appointment', body: `
+    <div class="g2" style="gap:10px"><label class="f">Date<input class="inp" type="date" name="date" value="${iso(d0)}"/></label><label class="f">Time<input class="inp" type="time" name="time" value="09:00" step="300"/></label></div>
+    <div class="g2" style="gap:10px"><label class="f">Type<select class="inp" name="mode"><option value="in_person">Face to face</option><option value="phone">Telephone</option><option value="video">Video</option></select></label><label class="f">Length<select class="inp" name="duration">${[10, 15, 20, 30].map((n) => `<option>${n}</option>`).join('')}</select></label></div>
+    <label class="f">Reason<input class="inp" name="reason" value="${esc(c.intake?.chief_complaint || '')}"/></label>
+    <label class="f">Notes for the patient<textarea class="inp" name="notes" rows="2" placeholder="Optional"></textarea></label>`,
+    onOk: (v) => { capi(`/api/patients/${encodeURIComponent(c.patientId)}/appointments`, 'POST', { at: new Date(`${v.date}T${v.time}`).toISOString(), mode: v.mode, duration: +v.duration, reason: v.reason, notes: v.notes, caseId: c.id }).then(() => { refreshCase(); toast('Appointment booked'); }).catch((e) => toast(e.message)); } });
+}
+async function caseRoute(id) {
+  const c = S.live.find((x) => x.id === id);
+  let st; try { st = await capi('/api/staff'); } catch { return toast('Could not load the care teams'); }
+  const sg = c.suggestedRoute, cur = c.assignment?.team || sg?.team || 'gp';
+  const f = modal({ title: 'Transfer request', sub: `${esc(c.patient?.name)} · ${esc(c.intake?.chief_complaint || '')}`, ok: 'Transfer', body: `
+    <label class="f">Team<select class="inp" name="team">${Object.entries(st.teams).map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t.icon} ${esc(t.label)}${sg?.team === k ? ' (suggested)' : ''}</option>`).join('')}</select></label>
+    <label class="f">Clinician<select class="inp" name="staffId"></select></label>
+    <label class="f">Priority<select class="inp" name="priority"><option value="routine">Routine</option><option value="soon">Soon</option><option value="urgent" ${['emergency', 'urgent'].includes(c.triage?.urgency) ? 'selected' : ''}>Urgent</option></select></label>
+    <label class="f">Handover note<textarea class="inp" name="note" rows="2" placeholder="What should they know?"></textarea></label>`,
+    onOk: (v) => { capi(`/api/cases/${c.id}/assign`, 'POST', { ...v, staffId: v.staffId || null, by: S.doc.name, role: 'gp' }).then(() => { refreshCase(); toast(`Transferred to ${st.teams[v.team].label}`); }).catch((e) => toast(e.message)); } });
+  const fill = () => { const t = f.team.value; f.staffId.innerHTML = `<option value="auto">Least busy in team</option><option value="">Team queue</option>` + st.staff.filter((s) => s.active !== false && s.team === (t === 'urgent_care' ? 'duty_gp' : t)).map((s) => `<option value="${s.id}">${esc(s.name)} · ${st.loads[s.id] || 0} open</option>`).join(''); };
+  f.team.onchange = fill; fill();
+}
+function renderCase() {
+  const c = S.live.find((x) => x.id === S.case?.id);
+  let root = $('#case-root'); if (!root) { root = document.createElement('div'); root.id = 'case-root'; document.body.insertBefore(root, $('#modal-root')); }
+  if (!c) { root.innerHTML = `<div class="scrim" data-act="case-close"></div><aside class="drawer"><div class="dr-body"><div class="card empty" style="margin-top:60px">${S.liveErr ? 'Start the Nura Health server to open live requests.' : 'Loading request…'}</div></div></aside>`; return; }
+  const ug = c.emergencyFlag ? 'emergency' : c.triage?.urgency, u = URG[ug], it = c.intake || {}, tr = c.triage || {}, pr = tr.probabilities || {};
+  const tab = S.case.tab, h = S.case.hist, open = !['replied', 'closed'].includes(c.status);
+  const transcript = (c.transcript || []).filter((m) => m.role !== 'tool' || /Case file/.test(m.text));
+  const ev = [...(tr.citations || []), ...(c.evidence?.results || [])].filter((x, i, a) => a.findIndex((y) => y.url === x.url) === i);
+  const others = (h?.p?.cases || []).filter((x) => x.id !== c.id);
+  const ST = { intake: ['On call with Ava', 'var(--blue)'], new: ['New', 'var(--violet)'], triaged: ['Triaged', 'var(--accent)'], in_review: ['In review', 'var(--orange)'], replied: ['Replied', 'var(--green)'], closed: ['Closed', 'var(--dim)'] }[c.status] || [c.status, 'var(--dim)'];
+  const chip = (t, col) => `<span class="chip" style="color:${col};background:color-mix(in srgb, ${col} 13%, transparent)">${t}</span>`;
+  const tabs = [['summary', 'Summary'], ['conversation', 'Conversation', transcript.filter((m) => m.role !== 'tool').length], ['photos', 'Photos', c.media?.length], ['evidence', 'Guidance', ev.length], ['history', 'History', (h?.appts?.length || 0) + others.length]];
+  const kv = (rows) => `<dl class="kv2">${rows.filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<dt>Status</dt><dd>Waiting for the patient</dd>'}</dl>`;
+  let body = '';
+  if (tab === 'summary') body = `<div class="g2"><div class="stack">
+      <div class="card"><div class="card-h"><h3>Presenting problem</h3><span class="spacer"></span>${u ? chip(u[0], u[1]) : chip('Awaiting triage', 'var(--dim)')}</div><b style="font-size:16px">${esc(it.chief_complaint || (c.status === 'intake' ? 'Ava is talking to the patient now' : 'No complaint recorded'))}</b><p class="muted" style="font-size:13.5px;line-height:1.65;margin:8px 0 0">${esc(it.summary || '')}</p></div>
+      <div class="card"><div class="card-h"><h3>History</h3></div>${kv([['Onset', it.onset], ['Duration', it.duration], ['Severity', it.severity ? `${it.severity} / 10` : ''], ['Site', it.site], ['Character', it.character], ['Associated', it.associated_symptoms], ['Better / worse', it.aggravating_relieving], ['Past history', it.medical_history], ['Medication', it.medications], ['Concerns', it.patient_concerns]])}</div></div>
+    <div class="stack">
+      ${it.allergies && !/^(none|no|nkda)/i.test(it.allergies) ? `<div class="alert-strip" style="border-radius:14px">${ic('alert')} Allergies: ${esc(it.allergies)}</div>` : ''}
+      <div class="card"><div class="card-h"><h3>Triage</h3><span class="sub">${tr.source ? esc(tr.source) : ''}</span></div>${Object.keys(pr).length ? `<div class="probbar" style="height:12px">${['emergency', 'urgent', 'routine', 'self_care'].map((k) => `<i style="width:${(pr[k] || 0) * 100}%;background:${URG[k][1]}" title="${URG[k][0]}"></i>`).join('')}</div><div class="legend" style="margin-bottom:10px">${['emergency', 'urgent', 'routine', 'self_care'].map((k) => `<span><i style="background:${URG[k][1]}"></i>${URG[k][0]} ${Math.round((pr[k] || 0) * 100)}%</span>`).join('')}</div>` : ''}
+        ${kv([['Red flags', it.red_flags], ['Red-flag risk', tr.redFlagProbability != null ? `${Math.round(tr.redFlagProbability * 100)}%` : ''], ['Confidence', tr.confidence != null ? `${Math.round(tr.confidence * 100)}%` : ''], ['Body system', tr.specialty ? tr.specialtyLabels?.[tr.specialty] || tr.specialty.replace(/_/g, ' ') : '']])}
+        ${c.emergencyFlag ? `<div class="warnbox" style="margin-top:10px">${ic('alert')} Emergency flag: ${esc(typeof c.emergencyFlag === 'string' ? c.emergencyFlag : c.emergencyFlag.reason || 'patient told to call 999')}</div>` : ''}</div>
+      <div class="card"><div class="card-h"><h3>Routing</h3><span class="spacer"></span>${open ? `<button class="btn btn-sm" data-act="case-route" data-cid="${c.id}">Transfer</button>` : ''}</div>${c.assignment ? `<b>${esc(c.assignment.teamLabel)}${c.assignment.staffName ? ' · ' + esc(c.assignment.staffName) : ''}</b><div class="muted" style="font-size:12.5px;margin-top:3px">${c.assignment.auto ? 'Auto-routed' : 'Routed'} by ${esc(c.assignment.by)} · ${timeAgo(c.assignment.at)}${c.assignment.note ? ` · “${esc(c.assignment.note)}”` : ''}</div>` : c.suggestedRoute ? `<span class="muted" style="font-size:13px">Suggested: <b style="color:var(--text)">${esc(c.suggestedRoute.staffName || c.suggestedRoute.team)}</b> · ${esc(c.suggestedRoute.why || '')}</span>` : '<span class="muted" style="font-size:13px">Not routed yet</span>'}</div>
+      <div class="card"><div class="card-h"><h3>Appointment</h3><span class="spacer"></span><button class="btn btn-sm btn-accent" data-act="case-book" data-cid="${c.id}">${ic('cal')} Book</button></div>${c.booked ? `<b>${new Date(c.booked.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> <span class="muted" style="font-size:12.5px">· ${esc(MODE[c.booked.mode]?.[1] || c.booked.mode)} · ${esc(c.booked.status)}</span>` : `<span class="muted" style="font-size:13px">Patient asked for: ${esc(c.patient?.appointment || 'no slot given')}</span>`}</div>
+      <div class="card"><div class="card-h"><h3>Contact</h3></div>${kv([['Phone', c.patient?.phone || h?.p?.admin?.phone], ['Email', c.patient?.email || h?.p?.admin?.email], ['Location', c.patient?.location], ['Language', c.patient?.languageName]])}</div></div></div>`;
+  if (tab === 'conversation') body = `<div class="card" style="max-width:820px">${transcript.length ? `<div style="display:grid;gap:10px">${transcript.map((m) => m.role === 'tool' ? `<div class="dim" style="font-size:11.5px;font-weight:700;text-align:center">${esc(m.text)}</div>` : `<div style="display:flex;${m.role === 'user' ? 'justify-content:flex-end' : ''}"><div style="max-width:78%;padding:10px 14px;border-radius:${m.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px'};background:${m.role === 'user' ? 'var(--accent-soft)' : 'var(--panel-2)'};font-size:14px;line-height:1.55"><div class="dim" style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px">${ROLE_L[m.role] || m.role}${m.t ? ' · ' + new Date(m.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}</div>${esc(m.text)}</div></div>`).join('')}</div>` : `<div class="empty">${it.summary && /self-service form/.test(it.summary) ? 'The patient used the form, so there is no voice conversation.' : 'No conversation recorded yet.'}</div>`}</div>`;
+  if (tab === 'photos') body = c.media?.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${c.media.map((m) => `<a class="card" href="${esc(m.url)}" target="_blank" style="padding:8px"><img src="${esc(m.url)}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--panel-2)"/><div style="font-size:12.5px;font-weight:700;margin-top:6px">${esc(m.bodyPart || 'Photo')}</div><div class="dim" style="font-size:11.5px">${timeAgo(m.createdAt)}${m.note ? ' · ' + esc(m.note) : ''}</div></a>`).join('')}</div>` : '<div class="card empty">No photos uploaded</div>';
+  if (tab === 'evidence') body = `<div class="g2"><div class="card"><div class="card-h"><h3>Guidance used for triage</h3></div>${ev.map((x) => `<a href="${esc(x.url)}" target="_blank" style="display:block;padding:10px 0;border-bottom:1px solid var(--line)"><b style="font-size:13.5px">${esc(x.title)}</b><div class="muted" style="font-size:12.5px">${esc(x.excerpt || '')}</div><div class="dim mono" style="font-size:11px">${esc(x.url.replace(/^https?:\/\//, '').slice(0, 60))}</div></a>`).join('') || '<div class="empty">No sources yet</div>'}</div>
+    <div class="card"><div class="card-h"><h3>Nearby services</h3><span class="sub">${esc(c.nearby?.location || '')}</span></div>${(c.nearby?.results || []).map((n) => `<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px"><span><b>${esc(n.name)}</b><br><span class="muted">${esc(n.address || '')}</span></span><span class="muted">${n.distanceKm != null ? n.distanceKm + ' km' : ''}${n.openNow ? ' · open' : ''}</span></div>`).join('') || '<div class="empty">None found</div>'}</div></div>`;
+  if (tab === 'history') body = `<div class="g2"><div class="stack"><div class="card"><div class="card-h"><h3>Appointments</h3><span class="spacer"></span><button class="btn btn-sm" data-act="case-book" data-cid="${c.id}">${ic('plus')} Book</button></div>${!h ? '<div class="empty">Loading…</div>' : h.appts.length ? h.appts.map((a) => `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="flex:1"><b>${new Date(a.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b><div class="muted" style="font-size:12px">${esc(MODE[a.mode]?.[1] || a.mode)} · ${a.duration} min${a.reason ? ' · ' + esc(a.reason) : ''}</div></div><span class="chip">${esc(a.status)}</span>${a.status === 'booked' ? `<button class="btn btn-sm" data-act="case-appt" data-cid="${c.id}" data-aid="${a.id}" data-st="completed">Done</button><button class="btn btn-sm" data-act="case-appt" data-cid="${c.id}" data-aid="${a.id}" data-st="cancelled">Cancel</button>` : ''}</div>`).join('') : '<div class="empty">Nothing booked</div>'}</div>
+      <div class="card"><div class="card-h"><h3>Other requests from ${esc((c.patient?.name || '').split(' ')[0])}</h3><span class="sub">${others.length}</span></div>${others.map((x) => { const xu = URG[x.emergencyFlag ? 'emergency' : x.triage?.urgency]; return `<div class="li" data-ocase="${esc(x.id)}" style="grid-template-columns:1fr auto"><div class="t"><b>${esc(x.intake?.chief_complaint || 'Intake in progress')}</b><span>${esc(x.id)} · ${timeAgo(x.createdAt)}</span></div><div class="r">${xu ? chip(xu[0], xu[1]) : ''}</div></div>`; }).join('') || '<div class="empty">This is their first request</div>'}</div></div>
+    <div class="card"><div class="card-h"><h3>Event log</h3></div><div style="display:grid">${(c.events || []).slice().reverse().map((e) => `<div style="display:grid;grid-template-columns:1fr auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><span>${esc(e.text)}</span><span class="dim" style="font-size:11.5px;white-space:nowrap">${timeAgo(e.t)}</span></div>`).join('') || '<div class="empty">No events</div>'}</div></div></div>`;
+  const initials = (c.patient?.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  root.innerHTML = `<div class="scrim" data-act="case-close"></div><aside class="drawer" role="dialog" aria-label="Request">
+    <div class="dr-head"><div class="dr-id"><span class="av" style="width:84px;height:84px;border-radius:26px;display:grid;place-items:center;font-size:28px;font-weight:800;color:#fff;background:linear-gradient(135deg,${u?.[1] || 'var(--accent)'},var(--violet))">${esc(initials)}</span><div style="min-width:0"><div class="eyebrow">Nura Health request ${esc(c.id)} · ${timeAgo(c.createdAt)}</div><h2>${esc(c.patient?.name || 'Patient')}</h2>
+      <div class="dr-meta"><span><b>${esc(c.patient?.age || '—')}</b> ${esc(c.patient?.sex || '')}</span><span>${esc(c.patient?.location || '')}</span>${c.patient?.phone ? `<span>${esc(c.patient.phone)}</span>` : ''}<span>${chip(ST[0], ST[1])}</span></div>
+      <div class="dr-flags">${u ? chip(u[0], u[1]) : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Ava</span>' : ''}${tr.specialty ? `<span class="chip violet">${esc(tr.specialtyLabels?.[tr.specialty] || tr.specialty)}</span>` : ''}${c.media?.length ? `<span class="chip blue">${c.media.length} photo${c.media.length > 1 ? 's' : ''}</span>` : ''}${h?.p ? `<span class="chip">${h.p.visits} request${h.p.visits > 1 ? 's' : ''} in total</span>` : ''}</div></div>
+      <div class="dr-actions">${open ? `${c.status !== 'in_review' ? `<button class="btn" data-act="case-status" data-st="in_review" data-cid="${c.id}">Mark in review</button>` : ''}<button class="btn" data-act="case-status" data-st="closed" data-cid="${c.id}">Close request</button>` : `<button class="btn" data-act="case-reopen" data-cid="${c.id}">Reopen</button>`}<button class="btn btn-accent" data-act="case-book" data-cid="${c.id}">${ic('cal')} Book</button><button class="btn" data-act="case-route" data-cid="${c.id}">${ic('share')} Transfer</button><a class="btn" href="/doctor#${esc(c.id)}" target="_blank" title="Record a video reply in the classic console">${ic('video')} Video reply</a><button class="icon-btn" data-act="case-close" title="Close (Esc)">${ic('x')}</button></div></div>
+      <div class="dtabs">${tabs.map(([k, l, n]) => `<button class="dtab ${tab === k ? 'on' : ''}" data-ctab="${k}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div></div>
+    <div class="dr-body">${body}</div></aside>`;
+}
+
 // ---------------------------------------------------------------- modals
 function modal({ title, sub = '', body, ok = 'Save', onOk, danger }) {
   $('#modal-root').innerHTML = `<div class="modal-bg" data-act="modal-close"><div class="modal" role="dialog"><h2>${esc(title)}</h2>${sub ? `<div class="muted" style="font-size:13px">${sub}</div>` : ''}<form class="fields" id="mform">${body}</form><div class="foot"><button class="btn btn-ghost" data-act="modal-x">Cancel</button><button class="btn ${danger ? '' : 'btn-accent'}" id="mok">${esc(ok)}</button></div></div></div>`;
@@ -578,6 +710,18 @@ function act(a, el) {
   const pid = el.dataset.pid, p = pid && P(pid), ibid = el.dataset.ibid;
   switch (a) {
     case 'close': return closeDrawer();
+    case 'case': return openCase(el.dataset.cid);
+    case 'tri-clear': { const ids = (el.dataset.cids || el.dataset.cid || '').split(',').filter(Boolean); S.triArm = false; return triClear(ids); }
+    case 'tri-clear-all': { if (!S.triArm) { S.triArm = true; render(); clearTimeout(S.triArmT); S.triArmT = setTimeout(() => { S.triArm = false; if (S.view === 'triage') render(); }, 4000); return; } S.triArm = false; return triClear(triList().map((c) => c.id), 'Board cleared'); }
+    case 'tri-restore': return triRestore((el.dataset.cids || el.dataset.cid || '').split(',').filter(Boolean));
+    case 'tri-undo': { const ids = S.lastCleared || []; S.lastCleared = null; el.closest('.toast')?.remove(); return ids.length ? triRestore(ids) : null; }
+    case 'tri-group': { const c = S.live.find((x) => x.id === el.closest('[data-live]')?.dataset.live); T().mode = 'patient'; if (c) T().q = c.patient?.name || ''; persist(); return render(); }
+    case 'case-close': return closeCase();
+    case 'case-status': return caseStatus(el.dataset.cid, el.dataset.st);
+    case 'case-reopen': return caseReopen(el.dataset.cid);
+    case 'case-book': return caseBook(el.dataset.cid);
+    case 'case-route': return caseRoute(el.dataset.cid);
+    case 'case-appt': return caseAppt(el.dataset.cid, el.dataset.aid, el.dataset.st);
     case 'pal': return openPal();
     case 'pal-close': return closePal();
     case 'modal-close': case 'modal-x': return closeModal();
@@ -616,7 +760,10 @@ document.addEventListener('click', (e) => {
   if ((el = t.closest('[data-pmode]'))) { S.pmode = el.dataset.pmode; return render(); }
   if ((el = t.closest('[data-ibtab]'))) { S.ibTab = el.dataset.ibtab; S.ibSel = null; return render(); }
   if ((el = t.closest('[data-ib]'))) { S.ibSel = el.dataset.ib; if (S.view !== 'inbox') S.view = 'inbox'; return render(); }
-  if ((el = t.closest('[data-live]'))) return go('triage');
+  if ((el = t.closest('[data-tri]'))) { const [k, v] = el.dataset.tri.split(':'); T()[k] = v; S.triArm = false; persist(); return render(); }
+  if ((el = t.closest('[data-live]'))) return openCase(el.dataset.live);
+  if ((el = t.closest('[data-ctab]'))) { S.case.tab = el.dataset.ctab; return renderCase(); }
+  if ((el = t.closest('[data-ocase]'))) return openCase(el.dataset.ocase);
   if ((el = t.closest('[data-lab]'))) { S.drawer.lab = el.dataset.lab; return renderDrawer(); }
   if ((el = t.closest('[data-tlf]'))) { S.drawer.tlf = el.dataset.tlf; return renderDrawer(); }
   if ((el = t.closest('[data-day]'))) { if (+el.dataset.day !== CDAY) toast('The demo panel includes today’s list only'); return; }
@@ -626,11 +773,11 @@ document.addEventListener('click', (e) => {
 $('#open-pal').onclick = openPal;
 $('#theme').onclick = toggleTheme;
 $('#bell').onclick = () => go('inbox');
-document.addEventListener('input', (e) => { if (e.target.id === 'pq') { S.pq = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#pq'); n.focus(); n.setSelectionRange(pos, pos); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'triq') { T().q = e.target.value; persist(); const pos = e.target.selectionStart; render(); const n = $('#triq'); n?.focus(); n?.setSelectionRange(pos, pos); return; } if (e.target.id === 'pq') { S.pq = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#pq'); n.focus(); n.setSelectionRange(pos, pos); } });
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return S.pal ? closePal() : openPal(); }
   if (S.pal) { const n = S.pal.items?.length || 0; if (e.key === 'ArrowDown') { e.preventDefault(); S.pal.i = (S.pal.i + 1) % n; renderPal(); } else if (e.key === 'ArrowUp') { e.preventDefault(); S.pal.i = (S.pal.i - 1 + n) % n; renderPal(); } else if (e.key === 'Enter' && n) { const it = S.pal.items[S.pal.i]; closePal(); it.run(); } else if (e.key === 'Escape') closePal(); return; }
-  if (e.key === 'Escape') { if ($('#modal-root').innerHTML) return closeModal(); if (S.drawer) return closeDrawer(); }
+  if (e.key === 'Escape') { if ($('#modal-root').innerHTML) return closeModal(); if (S.drawer) return closeDrawer(); if (S.case) return closeCase(); }
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (e.key === '/') { e.preventDefault(); openPal(); }
   const n = +e.key; if (n >= 1 && n <= VIEWS.length && !e.metaKey && !e.ctrlKey) go(VIEWS[n - 1][0]);
@@ -644,6 +791,7 @@ setInterval(tick, 1000);
 async function pollLive() {
   try { const r = await fetch('/api/cases', { cache: 'no-store' }); if (!r.ok) throw 0; const list = await r.json(); S.live = list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); S.liveErr = false; }
   catch { S.liveErr = true; }
+  if (S.case && !$('#modal-root').innerHTML && !document.activeElement?.matches?.('#case-root textarea, #case-root input')) renderCase();
   if (['overview', 'triage'].includes(S.view) && !S.pal && !$('#modal-root').innerHTML && !document.activeElement.closest?.('.content input')) render(); else renderNav();
 }
 
@@ -666,9 +814,11 @@ async function loadDoctor() {
     S.panel = await (await fetch('/demo/panel.json', { cache: 'no-store' })).json();
     S.panel.patients.forEach((p) => S.P.set(p.id, p));
     const hv = location.hash.slice(1); if (VIEWS.some((v) => v[0] === hv)) S.view = hv;
+    const hc = /^case=(.+)$/.exec(hv); if (hc) { S.view = 'triage'; S.pendingCase = decodeURIComponent(hc[1]); }
     await loadDoctor();
     render();
-    pollLive(); setInterval(pollLive, 5000);
+    await pollLive(); setInterval(pollLive, 5000);
+    if (S.pendingCase) openCase(S.pendingCase);
     setInterval(renderNav, 30000);
     const nl = $('#nowline'); if (nl) $('#gd')?.scrollTo({ top: nl.offsetTop - 160 });
   } catch (err) { $('#content').innerHTML = `<div class="card empty">Could not load the patient panel: ${esc(err.message)}</div>`; console.error(err); }

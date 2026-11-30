@@ -9,7 +9,7 @@ async function init() {
   D.config = await api('/api/config');
   D.doctor = D.config.doctor;
   D.cases = await api('/api/cases');
-  $('#app-name').textContent = D.config.appName || 'FirstLook';
+  $('#app-name').textContent = D.config.appName || 'Nura Health';
   $('#date').textContent = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   renderSys(); renderMe();
   setInterval(() => {
@@ -894,7 +894,7 @@ function renderApptList(el, pid) {
   patch(el.querySelector('[data-next]'), nx ? `<div class="appt-next"><div class="cal"><small>${d.toLocaleString('en-GB', { month: 'short' }).toUpperCase()}</small><b>${d.getDate()}</b></div><div class="t"><b>Next: ${esc(fmtAppt(nx.at))}</b><span>${MODE_IC[nx.mode]} ${MODE_LABEL[nx.mode]} · ${nx.duration} min${nx.reason ? ' · ' + esc(nx.reason) : ''}</span></div></div>` : '');
   el.querySelector('[data-count]').textContent = `${upcoming.length} upcoming · ${past.length} past`;
   const row = (a) => {
-    if (a.kind === 'checkin') return `<div class="appt-row"><span class="when">${esc(fmtAppt(a.at))}</span><span class="what"><b>FirstLook check-in</b><span>${esc(a.reason || '—')}${a.slot ? ' · for ' + esc(a.slot.toLowerCase()) : ''}</span></span><span class="appt-st checkin">Check-in</span></div>`;
+    if (a.kind === 'checkin') return `<div class="appt-row"><span class="when">${esc(fmtAppt(a.at))}</span><span class="what"><b>Nura Health check-in</b><span>${esc(a.reason || '—')}${a.slot ? ' · for ' + esc(a.slot.toLowerCase()) : ''}</span></span><span class="appt-st checkin">Check-in</span></div>`;
     const acts = a.status === 'booked' && new Date(a.at).getTime() >= now - 30 * 60000
       ? `<span class="acts"><button data-st="completed" data-id="${a.id}" title="Mark as done">✓ Done</button><button data-st="cancelled" data-id="${a.id}" title="Cancel">Cancel</button></span>`
       : `<span class="appt-st ${a.status}">${{ booked: 'Booked', completed: 'Done', cancelled: 'Cancelled', missed: 'Missed' }[a.status] || a.status}</span>`;

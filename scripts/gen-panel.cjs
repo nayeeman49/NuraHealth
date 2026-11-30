@@ -1,6 +1,6 @@
 // Regenerate the GP command-centre demo panel (public/demo/panel.json + public/img/patients/*.svg).
 // Usage: npm i --no-save @dicebear/core @dicebear/collection && node scripts/gen-panel.cjs public
-// Generates public/demo/panel.json + public/img/patients/*.svg for the FirstLook GP command centre.
+// Generates public/demo/panel.json + public/img/patients/*.svg for the Nura Health GP command centre.
 // All patients are fictional. NHS numbers use the 999 test range with a valid check digit.
 const fs = require('fs');
 const path = require('path');
@@ -319,7 +319,7 @@ inbox.sort((a, b) => a.mins - b.mins);
 // ---------- practice analytics (12 weeks)
 const weeks = Array.from({ length: 12 }, (_, i) => ({ w: i - 11, f2f: ri(190, 240), phone: ri(120, 170), video: ri(28, 60), online: ri(70, 140), dna: rf(3.2, 6.8) }));
 const panel = {
-  generated: '2026-11-30', practice: { name: 'FirstLook Clinic', ods: 'F84999', listSize: 11842, clinicians: CLIN },
+  generated: '2026-11-30', practice: { name: 'Nura Health Clinic', ods: 'F84999', listSize: 11842, clinicians: CLIN },
   patients: out, inbox, analytics: { weeks, demandByHour: [6, 14, 22, 26, 24, 19, 11, 9, 16, 21, 23, 18, 12, 7].map((v, i) => ({ h: 8 + Math.floor(i / 1.4), v })) },
 };
 fs.writeFileSync(path.join(OUT, "demo/panel.json"), JSON.stringify(panel));

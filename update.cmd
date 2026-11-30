@@ -15,7 +15,7 @@ if exist "%T%" rmdir /s /q "%T%"
 mkdir "%T%"
 tar -xf "%ZIP%" -C "%T%"
 if not exist "%T%\firstlook\server.js" (
-  echo That zip doesn't look like FirstLook. Nothing changed.
+  echo That zip doesn't look like Nura Health. Nothing changed.
   exit /b 1
 )
 robocopy "%T%\firstlook" "%~dp0." /E /XD data .git node_modules /XF .env /NFL /NDL /NJH /NJS /NP >nul

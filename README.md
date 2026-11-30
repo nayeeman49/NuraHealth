@@ -1,8 +1,8 @@
-# FirstLook: your appointment starts before you arrive
+# Nura Health: your appointment starts before you arrive
 
 **Pitch:** Before a GP appointment, the patient talks to **Ava**, an AI nurse, by voice and in their own language. Ava takes a proper clinical history, and her notes fill in live. If the problem is visible, she opens the camera. The doctor's console gets a clean brief, **web-grounded triage** (priority probabilities plus NHS/NICE sources) and the photos, before the patient walks in. If needed, the doctor types two sentences and the patient gets a **video message from their doctor**, in the doctor's own voice.
 
-| Sponsor | What it does in FirstLook |
+| Sponsor | What it does in Nura Health |
 |---|---|
 | **ElevenLabs** | Conversational agent (Ava) with 4 client tools that drive the UI live; TTS of the doctor's reply; instant voice clone for the doctor's "AI twin" |
 | **Parallel** | **Decisions API** for triage (urgency choice with probabilities, red-flag probability, specialty, citations); **Search API** for NHS/NICE guidance; **Extract API** pulls the key passages from those pages; **Responses API** writes a structured GP research brief (likely causes, red flags, questions, plan, safety-netting) and a whole-history patient review; **Task API** runs deeper cited research with per-field sources and confidence; **Places API** for the right kind of care near the patient (pharmacy → A&E) |

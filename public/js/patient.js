@@ -42,19 +42,19 @@ const has = (k) => S.intake[k] !== undefined && S.intake[k] !== null && S.intake
 
 const GREETINGS = {
   en: (n) => `Hi ${n}, I'm Ava. Before your appointment, tell me what's been bothering you.`,
-  es: (n) => `Hola ${n}, soy Ava, la enfermera de FirstLook. Te haré unas preguntas rápidas para que un médico lo revise hoy. ¿Qué te pasa?`,
-  fr: (n) => `Bonjour ${n}, je suis Ava, l'infirmière de FirstLook. Je vais vous poser quelques questions pour qu'un médecin puisse voir ça aujourd'hui. Qu'est-ce qui ne va pas ?`,
-  de: (n) => `Hallo ${n}, ich bin Ava, die Pflegekraft bei FirstLook. Ich stelle Ihnen ein paar kurze Fragen, damit sich heute ein Arzt das ansehen kann. Was beschäftigt Sie?`,
-  it: (n) => `Ciao ${n}, sono Ava, l'infermiera di FirstLook. Ti farò qualche domanda veloce così un medico potrà vederti oggi. Cosa ti disturba?`,
-  pt: (n) => `Olá ${n}, sou a Ava, a enfermeira da FirstLook. Vou fazer algumas perguntas rápidas para que um médico possa ver isto hoje. O que se passa?`,
-  pl: (n) => `Cześć ${n}, jestem Ava, pielęgniarka w FirstLook. Zadam Ci kilka krótkich pytań, żeby lekarz mógł to dziś zobaczyć. Co Ci dolega?`,
-  tr: (n) => `Merhaba ${n}, ben Ava, FirstLook'un hemşiresiyim. Bir doktorun bugün bakabilmesi için birkaç kısa soru soracağım. Sizi ne rahatsız ediyor?`,
-  ro: (n) => `Bună ${n}, sunt Ava, asistenta de la FirstLook. Îți voi pune câteva întrebări rapide ca un medic să se uite azi. Ce te supără?`,
+  es: (n) => `Hola ${n}, soy Ava, la enfermera de Nura Health. Te haré unas preguntas rápidas para que un médico lo revise hoy. ¿Qué te pasa?`,
+  fr: (n) => `Bonjour ${n}, je suis Ava, l'infirmière de Nura Health. Je vais vous poser quelques questions pour qu'un médecin puisse voir ça aujourd'hui. Qu'est-ce qui ne va pas ?`,
+  de: (n) => `Hallo ${n}, ich bin Ava, die Pflegekraft bei Nura Health. Ich stelle Ihnen ein paar kurze Fragen, damit sich heute ein Arzt das ansehen kann. Was beschäftigt Sie?`,
+  it: (n) => `Ciao ${n}, sono Ava, l'infermiera di Nura Health. Ti farò qualche domanda veloce così un medico potrà vederti oggi. Cosa ti disturba?`,
+  pt: (n) => `Olá ${n}, sou a Ava, a enfermeira da Nura Health. Vou fazer algumas perguntas rápidas para que um médico possa ver isto hoje. O que se passa?`,
+  pl: (n) => `Cześć ${n}, jestem Ava, pielęgniarka w Nura Health. Zadam Ci kilka krótkich pytań, żeby lekarz mógł to dziś zobaczyć. Co Ci dolega?`,
+  tr: (n) => `Merhaba ${n}, ben Ava, Nura Health'un hemşiresiyim. Bir doktorun bugün bakabilmesi için birkaç kısa soru soracağım. Sizi ne rahatsız ediyor?`,
+  ro: (n) => `Bună ${n}, sunt Ava, asistenta de la Nura Health. Îți voi pune câteva întrebări rapide ca un medic să se uite azi. Ce te supără?`,
   ar: (n) => `مرحباً ${n}، أنا آفا، الممرضة في فيرست لوك. سأطرح عليك بعض الأسئلة السريعة حتى يتمكن الطبيب من رؤية حالتك اليوم. ما الذي يزعجك؟`,
-  hi: (n) => `नमस्ते ${n}, मैं आवा हूँ, FirstLook की नर्स। मैं कुछ छोटे सवाल पूछूँगी ताकि आज ही एक डॉक्टर इसे देख सकें। आपको क्या परेशानी है?`,
-  zh: (n) => `你好，${n}，我是 FirstLook 的护士 Ava。我会问你几个简单的问题，以便医生今天就能查看。你哪里不舒服？`,
-  ru: (n) => `Здравствуйте, ${n}, я Ава, медсестра FirstLook. Я задам несколько коротких вопросов, чтобы врач посмотрел это сегодня. Что вас беспокоит?`,
-  uk: (n) => `Вітаю, ${n}, я Ава, медсестра FirstLook. Я поставлю кілька коротких запитань, щоб лікар подивився це сьогодні. Що вас турбує?`,
+  hi: (n) => `नमस्ते ${n}, मैं आवा हूँ, Nura Health की नर्स। मैं कुछ छोटे सवाल पूछूँगी ताकि आज ही एक डॉक्टर इसे देख सकें। आपको क्या परेशानी है?`,
+  zh: (n) => `你好，${n}，我是 Nura Health 的护士 Ava。我会问你几个简单的问题，以便医生今天就能查看。你哪里不舒服？`,
+  ru: (n) => `Здравствуйте, ${n}, я Ава, медсестра Nura Health. Я задам несколько коротких вопросов, чтобы врач посмотрел это сегодня. Что вас беспокоит?`,
+  uk: (n) => `Вітаю, ${n}, я Ава, медсестра Nura Health. Я поставлю кілька коротких запитань, щоб лікар подивився це сьогодні. Що вас турбує?`,
 };
 
 // ============================================================ boot
@@ -71,7 +71,7 @@ async function init() {
     document.querySelector('.checkin-card .muted').textContent = 'Ten seconds, then you can speak or type your answers.';
     if (MODE === 'live') toast({ title: 'Voice nurse not set up', body: 'Ava needs ELEVENLABS_AGENT_ID, so you can speak or type into the form instead.', icon: 'ℹ', ms: 9000 });
   }
-  $('#app-name').textContent = S.config.appName || 'FirstLook';
+  $('#app-name').textContent = S.config.appName || 'Nura Health';
   if (S.demo) $('#demo-pill').classList.remove('hidden');
   $('#f-lang').innerHTML = Object.entries(S.config.languages).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('#f-loc').value = S.config.defaultLocation || '';
@@ -91,7 +91,7 @@ async function init() {
   document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && S.demoRunner) S.demoRunner.skip(); });
   const slots = apptSlots();
   $('#f-appt').innerHTML = slots.map((t) => `<option>${t}</option>`).join('');
-  $('#appt-note').textContent = `With ${S.doctor?.name || 'your GP'} · ${S.doctor?.title?.split('·').pop()?.trim() || 'FirstLook Clinic'}`;
+  $('#appt-note').textContent = `With ${S.doctor?.name || 'your GP'} · ${S.doctor?.title?.split('·').pop()?.trim() || 'Nura Health Clinic'}`;
   $('#tx-toggle').onclick = () => { const t = $('#transcript'); t.classList.toggle('hidden'); $('#tx-toggle').textContent = t.classList.contains('hidden') ? 'Show full conversation' : 'Hide conversation'; t.scrollTop = t.scrollHeight; };
   renderFields([]);
   drawOrb();

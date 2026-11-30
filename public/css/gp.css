@@ -1,4 +1,4 @@
-/* FirstLook GP command centre — sleek, dense, light/dark. */
+/* Nura Health GP command centre — sleek, dense, light/dark. */
 :root {
   --bg: #eef1f6; --bg-2: #e6eaf2; --panel: rgba(255,255,255,.82); --panel-solid: #fff; --panel-2: #f5f7fb; --hover: #f0f3f9;
   --line: #e3e7ef; --line-2: #d5dbe6; --text: #0e1525; --muted: #586379; --dim: #97a1b4;
@@ -352,3 +352,26 @@ label.f { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var
 .seg button svg { width: 15px; height: 15px; display: block; }
 .mode-ic svg, .kind svg { flex: none; }
 .li .t b .ag, .appt .t b .ag { font-weight: 600; color: var(--dim); }
+
+/* live triage: toolbar, clear, group by patient */
+.tri-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 12px; }
+.tri-bar .inp { flex: 0 1 280px; min-width: 180px; }
+.tri-bar .btn .n { font-size: 11px; opacity: .65; margin-left: 4px; }
+.tcard.done { opacity: .62; }
+.tcard.done:hover { opacity: 1; }
+.tri-x { width: 26px; height: 26px; border-radius: 8px; margin-left: 2px; opacity: .45; flex: none; }
+.tri-x svg { width: 14px; height: 14px; }
+.tcard:hover .tri-x, .pg-row:hover .tri-x { opacity: 1; }
+.tcard [data-act="tri-group"] { cursor: pointer; }
+.pgroup h4 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; flex: none; }
+.pg-list { margin-top: 12px; display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pg-row { display: grid; grid-template-columns: 8px 1fr auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.pg-row:hover { background: var(--panel-2); }
+.pg-row > i { width: 8px; height: 8px; border-radius: 50%; }
+.pg-row b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-row span { font-size: 11px; color: var(--dim); }
+.pg-row > div { min-width: 0; }
+
+/* Nura Health AI wordmark */
+.brand .ai-tag { font-style: normal; font-size: .64em; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--violet)); margin-left: 3px; vertical-align: 2px; }

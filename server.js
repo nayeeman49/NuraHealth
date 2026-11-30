@@ -1,4 +1,4 @@
-// FirstLook – voice-first virtual triage. Zero dependencies: Node 18+ only.
+// Nura Health – voice-first virtual triage. Zero dependencies: Node 18+ only.
 //   node server.js   ->  http://localhost:3000
 import http from 'node:http';
 import fs from 'node:fs';
@@ -629,7 +629,7 @@ route('POST', '/api/doctor/voice', async (req, res) => {
   fs.writeFileSync(path.join(PUBLIC, rel), buf);
   if (!cfg().elevenKey) return send(res, 200, { ...doctorProfile(), warning: 'Saved the sample, but no ELEVENLABS_API_KEY is set, so no clone was made.' });
   try {
-    db.doctor.voiceId = await eleven.cloneVoice(`${doctorProfile().name} (FirstLook twin)`, buf, mime, `sample.${ext}`);
+    db.doctor.voiceId = await eleven.cloneVoice(`${doctorProfile().name} (Nura Health twin)`, buf, mime, `sample.${ext}`);
     save(); send(res, 200, doctorProfile());
   } catch (e) { send(res, 502, { error: e.message }); }
 });
@@ -666,7 +666,7 @@ route('POST', '/api/stt', async (req, res) => {
 
 
 // ---------------------------------------------------------------- clinical tools (obs/NEWS2, prescribing, referrals, fit notes, outcome)
-const PRACTICE = { name: 'FirstLook Clinic', address: 'Shoreditch, London', phone: '020 7946 0000', ods: 'F00001' };
+const PRACTICE = { name: 'Nura Health Clinic', address: 'Shoreditch, London', phone: '020 7946 0000', ods: 'F00001' };
 const clip = (v, n = 400) => String(v ?? '').trim().slice(0, n);
 route('GET', '/api/formulary', (req, res) => send(res, 200, { formulary: clinical.FORMULARY, specialties: clinical.SPECIALTIES, urgency: clinical.REFERRAL_URGENCY, outcomes: clinical.OUTCOMES }));
 route('POST', '/api/news2', async (req, res) => send(res, 200, clinical.news2(await readJson(req))));
