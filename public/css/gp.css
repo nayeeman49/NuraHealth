@@ -375,3 +375,43 @@ label.f { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var
 
 /* Nura Health AI wordmark */
 .brand .ai-tag { font-style: normal; font-size: .64em; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--violet)); margin-left: 3px; vertical-align: 2px; }
+
+/* ---- Insights */
+.ins-ask { border: 1px solid color-mix(in srgb, var(--violet) 28%, var(--line, #e5e7eb)); background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 6%, var(--panel, #fff)), var(--panel, #fff)); }
+.ins-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.ins-chip { cursor: pointer; border: 1px solid var(--line, #e5e7eb); } .ins-chip:hover { background: var(--violet-soft); color: var(--violet); }
+.ins-ta { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, #e5e7eb); background: var(--panel, #fff); color: var(--text); font: inherit; font-size: 14px; }
+.ins-ta:focus { outline: 2px solid var(--violet); outline-offset: -1px; }
+.ins-load { display: flex; gap: 14px; align-items: center; } .ins-load p { margin: 2px 0 0; font-size: 13px; }
+.ins-spin { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--violet-soft); border-top-color: var(--violet); animation: insspin .8s linear infinite; flex: none; }
+@keyframes insspin { to { transform: rotate(360deg); } }
+.ins-q { font-size: 12.5px; color: var(--dim); font-weight: 600; margin-bottom: 6px; }
+.ins-head { font-size: 16px; font-weight: 800; line-height: 1.35; } .ins-ans { font-size: 14px; line-height: 1.55; margin: 8px 0 14px; }
+.ins-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } @media (max-width: 760px) { .ins-grid { grid-template-columns: 1fr; } }
+.ins-res h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 6px; }
+.ins-ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; display: grid; gap: 4px; } .ins-ul.warn li::marker { color: var(--orange); }
+.ins-guid { display: grid; gap: 6px; } .ins-guid div { background: var(--panel-2); border-radius: 10px; padding: 8px 10px; font-size: 13px; display: grid; gap: 2px; } .ins-guid span { color: var(--muted); }
+.ins-src { display: flex; gap: 6px; flex-wrap: wrap; } .ins-src a { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); text-decoration: none; }
+.ins-disc { font-size: 11.5px; color: var(--dim); margin: 12px 0 0; }
+.ins-ask h3, .ins-res h3 { display: inline-flex; align-items: center; gap: 7px; } .ins-ask h3 svg, .ins-res h3 svg { width: 16px; height: 16px; color: var(--violet); flex: none; } .ins-ask .btn svg { width: 15px; height: 15px; }
+.ins-ask .sub { white-space: nowrap; }
+.gauge > svg { width: 74px; height: 74px; display: block; }
+
+/* no flash on live refresh: re-painted content skips its entrance animations */
+.no-anim .fade-in, .no-anim.fade-in, .no-anim .drawer, .no-anim .scrim { animation: none !important; }
+
+.ins-hist, .ins-ruled { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--dim); font-weight: 700; } .ins-hist .chip, .ins-ruled .chip { cursor: pointer; } .ins-ruled .chip svg { width: 11px; height: 11px; }
+.ins-dx { display: grid; gap: 8px; margin-top: 6px; }
+.ins-d { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); } .ins-d.must { border-color: color-mix(in srgb, var(--red) 40%, var(--line)); } .ins-d.open { box-shadow: 0 6px 18px rgba(20,24,40,.07); }
+.ins-dh { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; cursor: pointer; font-size: 14px; } .ins-dh:hover { background: var(--panel-2); } .ins-dh b { flex: 1; font-weight: 700; } .ins-dh i { display: grid; place-items: center; transition: transform .2s; color: var(--dim); } .ins-dh i svg { width: 14px; height: 14px; } .ins-d.open .ins-dh i { transform: rotate(45deg); }
+.ins-db { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 4px 14px 14px; } @media (max-width: 760px) { .ins-db { grid-template-columns: 1fr; } }
+.ins-db h5 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); } .ins-da { grid-column: 1 / -1; display: flex; gap: 8px; }
+.ins-ask-l { display: grid; gap: 6px; margin-top: 6px; } .ins-ask-l label { display: flex; gap: 9px; align-items: flex-start; font-size: 13.5px; cursor: pointer; } .ins-ask-l input { margin-top: 3px; accent-color: var(--accent); } .ins-ask-l input:checked + span { text-decoration: line-through; color: var(--dim); }
+
+/* booking: free-slot finder */
+.slotbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.slotgrid { display: flex; flex-wrap: wrap; gap: 6px; max-height: 118px; overflow: auto; padding: 8px; border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 12px; }
+.slotchip { padding: 5px 9px; border-radius: 9px; border: 1px solid var(--line, rgba(0,0,0,.14)); background: var(--panel-solid, #fff); font: 600 12px/1 'JetBrains Mono', monospace; cursor: pointer; }
+.slotchip:hover { border-color: var(--accent); }
+.slotchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.slotmsg { font-size: 12.5px; font-weight: 600; color: var(--muted); min-height: 1em; }

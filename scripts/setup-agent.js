@@ -1,4 +1,4 @@
-// Creates the "Ava" voice agent in your ElevenLabs account and writes ELEVENLABS_AGENT_ID into .env.
+// Creates the "Steve" voice agent in your ElevenLabs account and writes ELEVENLABS_AGENT_ID into .env.
 //   npm run setup-agent            create a new agent
 //   npm run setup-agent -- --update  push prompt/tool changes to the agent already in .env
 import fs from 'node:fs';

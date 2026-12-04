@@ -178,7 +178,7 @@ function renderNav() {
   $('#theme').innerHTML = ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon');
   $('#bell .dot').classList.toggle('hidden', !hi);
 }
-function go(view) { S.view = view; try { history.replaceState(null, '', '#' + view); } catch {} render(); $('#content').scrollTop = 0; }
+function go(view) { $('#content').classList.remove('no-anim'); S.view = view; try { history.replaceState(null, '', '#' + view); } catch {} render(); $('#content').scrollTop = 0; }
 function render() {
   renderNav();
   const v = VIEWS.find((x) => x[0] === S.view);
@@ -206,7 +206,7 @@ function vOverview() {
   const dh = S.panel.analytics.demandByHour;
 
   return `
-  <div class="greet"><div><h2>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(S.doc.last)}</h2><p>${waiting.length} waiting · ${t.length - done} still to see · ${hiInb} high-priority inbox items · ${urgent} urgent triage</p></div><span class="spacer"></span>
+  <div class="greet"><div><h2>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, <em>${esc(S.doc.last)}</em></h2><p>${waiting.length} waiting · ${t.length - done} still to see · ${hiInb} high-priority inbox items · ${urgent} urgent triage</p></div><span class="spacer"></span>
     <button class="btn" data-act="pal">${ic('users')} Find patient</button><button class="btn btn-accent" data-view="schedule">${ic('cal')} Open today's list</button></div>
   <div class="kpis">
     ${kpi('cal', 'var(--accent)', `${done}<span class="muted" style="font-size:15px">/${t.length}</span>`, 'Appointments seen', '', [8, 12, 15, 11, 18, 21, 19, 24], 'schedule')}
@@ -251,7 +251,7 @@ const vt = (l, v, u, cls) => `<div class="vt ${cls}"><small>${l}</small><b>${v}<
 const kindTag = (k) => { const m = { result: ['flask', 'var(--amber)'], rx: ['pill', 'var(--blue)'], letter: ['file', 'var(--violet)'], message: ['mail', 'var(--accent)'], task: ['task', 'var(--pink)'] }[k]; return `<span class="kind" style="background:color-mix(in srgb, ${m[1]} 15%, transparent);color:${m[1]}">${ic(m[0], 2.4)}</span>`; };
 function triageLi(c) {
   const u = URG[c.triage?.urgency] || ['Waiting', 'var(--dim)'];
-  return `<div class="li" data-live="${esc(c.id)}"><span class="av" style="width:36px;height:36px;display:grid;place-items:center;font-weight:800;color:${u[1]};background:color-mix(in srgb, ${u[1]} 14%, transparent)">${esc((c.patient?.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span><div class="t"><b>${esc(c.patient?.name || 'Patient')} <em class="ag" style="font-style:normal">${esc(c.patient?.age || '')}</em></b><span>${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Ava now…' : 'Awaiting summary'))}</span></div><div class="r"><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)">${u[0]}</span><br>${timeAgo(c.createdAt)}</div></div>`;
+  return `<div class="li" data-live="${esc(c.id)}"><span class="av" style="width:36px;height:36px;display:grid;place-items:center;font-weight:800;color:${u[1]};background:color-mix(in srgb, ${u[1]} 14%, transparent)">${esc((c.patient?.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span><div class="t"><b>${esc(c.patient?.name || 'Patient')} <em class="ag" style="font-style:normal">${esc(c.patient?.age || '')}</em></b><span>${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Steve now…' : 'Awaiting summary'))}</span></div><div class="r"><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)">${u[0]}</span><br>${timeAgo(c.createdAt)}</div></div>`;
 }
 function timeAgo(iso) { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? 'now' : agoMins(m) + ' ago'; }
 
@@ -375,7 +375,7 @@ function vTriage() {
   const clr = (id) => t.show === 'cleared'
     ? `<button class="btn btn-sm" data-act="tri-restore" data-cid="${esc(id)}" title="Put back on the board">Restore</button>`
     : `<button class="icon-btn tri-x" data-act="tri-clear" data-cid="${esc(id)}" title="Clear from the board (the record is kept)">${ic('x')}</button>`;
-  const card = (c) => { const u = URG[c.triage?.urgency] || ['Awaiting triage', 'var(--dim)']; const pr = c.triage?.probabilities || {}; const sib = S.live.filter((x) => x.id !== c.id && patKey(x) === patKey(c) && !isCleared(x)).length; return `<div class="card tcard fade-in${isClosed(c) ? ' done' : ''}" style="--c:${u[1]};cursor:pointer" data-live="${esc(c.id)}"><div style="display:flex;align-items:center;gap:8px"><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)"><span class="d"></span>${u[0]}</span>${c.status === 'replied' ? '<span class="chip green">Replied</span>' : ''}${c.status === 'closed' ? '<span class="chip">Closed</span>' : ''}${c.status === 'in_review' ? '<span class="chip blue">In review</span>' : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Ava</span>' : ''}<span class="spacer"></span><span class="mono dim" style="font-size:11.5px;white-space:nowrap">${esc(c.id)} · ${timeAgo(c.createdAt)}</span>${clr(c.id)}</div>
+  const card = (c) => { const u = URG[c.triage?.urgency] || ['Awaiting triage', 'var(--dim)']; const pr = c.triage?.probabilities || {}; const sib = S.live.filter((x) => x.id !== c.id && patKey(x) === patKey(c) && !isCleared(x)).length; return `<div class="card tcard fade-in${isClosed(c) ? ' done' : ''}" style="--c:${u[1]};cursor:pointer" data-live="${esc(c.id)}"><div style="display:flex;align-items:center;gap:8px"><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)"><span class="d"></span>${u[0]}</span>${c.status === 'replied' ? '<span class="chip green">Replied</span>' : ''}${c.status === 'closed' ? '<span class="chip">Closed</span>' : ''}${c.status === 'in_review' ? '<span class="chip blue">In review</span>' : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Steve</span>' : ''}<span class="spacer"></span><span class="mono dim" style="font-size:11.5px;white-space:nowrap">${esc(c.id)} · ${timeAgo(c.createdAt)}</span>${clr(c.id)}</div>
     <h4 style="margin-top:10px">${esc(c.patient?.name || 'Patient')} <em class="ag" style="font-style:normal">${esc(c.patient?.age || '')}${c.patient?.sex ? ' ' + esc(c.patient.sex[0].toUpperCase()) : ''} · ${esc(c.patient?.location || '')}</em></h4>
     <b style="font-size:14px;display:block;margin-top:6px">${esc(c.intake?.chief_complaint || 'Intake in progress')}</b><p>${esc(c.intake?.summary || '')}</p>
     ${Object.keys(pr).length ? `<div class="probbar">${['emergency', 'urgent', 'routine', 'self_care'].map((k) => `<i style="width:${(pr[k] || 0) * 100}%;background:${URG[k][1]}" title="${URG[k][0]} ${Math.round((pr[k] || 0) * 100)}%"></i>`).join('')}</div>` : ''}
@@ -387,7 +387,7 @@ function vTriage() {
     .sort((a, b) => (URANK[a.top.triage?.urgency] ?? 9) - (URANK[b.top.triage?.urgency] ?? 9) || new Date(b.latest.createdAt) - new Date(a.latest.createdAt));
   const gcard = ({ cs, top, latest }) => { const u = URG[top.triage?.urgency] || ['Awaiting triage', 'var(--dim)']; const p = latest.patient || {}; const ids = cs.map((c) => c.id); const older = ids.slice(1);
     return `<div class="card tcard pgroup fade-in" style="--c:${u[1]}"><div style="display:flex;align-items:center;gap:10px"><span class="pg-av" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 14%, transparent)">${esc((p.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span><div style="flex:1;min-width:0"><h4>${esc(p.name || 'Patient')} <em class="ag" style="font-style:normal">${esc(p.age || '')}${p.sex ? ' ' + esc(p.sex[0].toUpperCase()) : ''} · ${esc(p.location || '')}</em></h4><span class="dim" style="font-size:12px;font-weight:600">${cs.length} request${cs.length > 1 ? 's' : ''} · latest ${timeAgo(latest.createdAt)}${p.phone ? ` · ${esc(p.phone)}` : ''}</span></div><span class="chip" style="color:${u[1]};background:color-mix(in srgb, ${u[1]} 13%, transparent)" title="Highest priority among these requests"><span class="d"></span>${u[0]}</span></div>
-      <div class="pg-list">${cs.slice(0, 6).map((c) => { const cu = URG[c.triage?.urgency] || ['Waiting', 'var(--dim)']; return `<div class="pg-row" data-live="${esc(c.id)}"><i style="background:${cu[1]}"></i><div><b>${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Ava now' : 'Intake in progress'))}</b><span class="mono">${esc(c.id)} · ${timeAgo(c.createdAt)}${isClosed(c) ? ' · closed' : ''}</span></div>${clr(c.id)}</div>`; }).join('')}${cs.length > 6 ? `<div class="dim" style="font-size:12px;padding:6px 10px">+${cs.length - 6} older request${cs.length - 6 > 1 ? 's' : ''}</div>` : ''}</div>
+      <div class="pg-list">${cs.slice(0, 6).map((c) => { const cu = URG[c.triage?.urgency] || ['Waiting', 'var(--dim)']; return `<div class="pg-row" data-live="${esc(c.id)}"><i style="background:${cu[1]}"></i><div><b>${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Steve now' : 'Intake in progress'))}</b><span class="mono">${esc(c.id)} · ${timeAgo(c.createdAt)}${isClosed(c) ? ' · closed' : ''}</span></div>${clr(c.id)}</div>`; }).join('')}${cs.length > 6 ? `<div class="dim" style="font-size:12px;padding:6px 10px">+${cs.length - 6} older request${cs.length - 6 > 1 ? 's' : ''}</div>` : ''}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${t.show === 'cleared' ? `<button class="btn btn-sm" data-act="tri-restore" data-cids="${esc(ids.join(','))}">Restore all ${cs.length}</button>` : `${older.length ? `<button class="btn btn-sm" data-act="tri-clear" data-cids="${esc(older.join(','))}" title="Keep only the most recent request on the board">Clear ${older.length} older</button>` : ''}<button class="btn btn-sm" data-act="tri-clear" data-cids="${esc(ids.join(','))}">Clear all</button>`}<span class="spacer"></span><button class="btn btn-sm btn-accent" data-act="case" data-cid="${esc(latest.id)}">Open latest</button></div></div>`; };
 
   const seg = (key, opts) => `<div class="seg">${opts.map(([v, l, n]) => `<button class="${t[key] === v ? 'on' : ''}" data-tri="${key}:${v}">${l}${n != null ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
@@ -425,24 +425,125 @@ function vAnalytics() {
   </div>`;
 }
 
+
+// ---------------------------------------------------------------- Insights (Parallel Web API via /api/insights, de-identified)
+const INS_CHIPS = [
+  ['What should I rule out today?', 'Red flags and differentials I should rule out'],
+  ['Medication safety check', 'Any interactions, allergy conflicts or monitoring needed with their medicines'],
+  ['Investigations & referral', 'Which investigations are indicated, and what are the referral thresholds'],
+  ['Guidance for this patient', 'Current NICE guidance relevant to this patient'],
+  ['Safety-netting advice', 'What safety-netting advice should I give'],
+];
+S.ins = S.ins || {};
+function patientProfile(p) {
+  const meds = medsOf(p).map((m) => m.name);
+  const ab = abnormal(p).map((l) => `${l.name} ${l.value} ${l.unit}${l.flag ? ' (' + l.flag + ')' : ''}`);
+  const v = p.vitals?.[p.vitals.length - 1];
+  return {
+    age: p.age, sex: p.sex === 'F' ? 'female' : 'male', reason: p.today?.reason || '', notes: p.flags?.join('; ') || '',
+    conditions: (p.problems || []).filter((x) => x.active).map((x) => x.label), medications: meds,
+    allergies: (p.allergies || []).map((a) => a.substance || a.name || String(a)), abnormal_results: ab,
+    due_reviews: overdue(p).map((r) => r.what),
+    vitals: v ? `BP ${v.sys}/${v.dia}, HR ${v.hr}, SpO2 ${v.spo2}%, T ${v.temp}, RR ${v.rr}` : '',
+    smoking: p.smoking, alcohol: p.alcohol, bmi: p.bmi,
+  };
+}
+function caseProfile(c, h) {
+  const it = c.intake || {}, tr = c.triage || {}, hp = h?.p;
+  const notes = [it.onset && 'Onset ' + it.onset, it.duration && 'Duration ' + it.duration, it.severity && `Severity ${it.severity}/10`, it.site && 'Site ' + it.site, it.character && 'Character ' + it.character, it.associated_symptoms && 'Associated: ' + it.associated_symptoms, it.aggravating_relieving && 'Better/worse: ' + it.aggravating_relieving, it.red_flags && 'Red flags: ' + it.red_flags, tr.summary && 'Triage: ' + tr.summary].filter(Boolean).join('. ');
+  return {
+    age: Number(c.patient?.age || hp?.age) || null, sex: c.patient?.sex || hp?.sex || '', reason: it.chief_complaint || '', notes,
+    conditions: [it.past_history, it.past_medical_history].filter(Boolean), medications: [it.medications].filter(Boolean),
+    allergies: it.allergies && !/^(none|no|nkda)/i.test(it.allergies) ? [it.allergies] : [], abnormal_results: [], due_reviews: [], vitals: '',
+  };
+}
+function insList(items, cls = '') { return items?.length ? `<ul class="ins-ul ${cls}">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted" style="font-size:13px">Nothing to add.</p>'; }
+const LK = { 'must-exclude': ['Must exclude', 'red'], likely: ['Likely', 'green'], possible: ['Possible', 'amber'] };
+function insState(key) { return S.ins[key] || (S.ins[key] = { q: '', f: '', loading: false, items: [], sel: -1, err: '', ruled: [], asked: [], open: {} }); }
+function insightsPanel(key, profile, kind) {
+  const st = insState(key);
+  S.ins._cur = { key, kind };
+  const r = st.items[st.sel]?.res;
+  const known = [profile.age && `${profile.age}${profile.sex ? ' ' + profile.sex[0].toUpperCase() : ''}`, profile.reason, profile.conditions?.length && `${profile.conditions.length} conditions`, profile.medications?.length && `${profile.medications.length} medicines`, profile.allergies?.length && 'allergies'].filter(Boolean);
+  const dx = (r?.differentials || []).filter((d) => !st.ruled.includes(d.condition));
+  const ruledOut = st.ruled.length ? `<div class="ins-ruled"><span>Ruled out:</span>${st.ruled.map((c) => `<button class="chip" data-act="ins-unrule" data-key="${esc(key)}" data-c="${esc(c)}" title="Put back">${esc(c)} ${ic('x')}</button>`).join('')}</div>` : '';
+  const hist = st.items.length > 1 ? `<div class="ins-hist"><span>Thread</span>${st.items.map((it, i) => `<button class="chip ${i === st.sel ? 'violet' : ''}" data-act="ins-pick" data-key="${esc(key)}" data-i="${i}" title="${esc(it.q)}">${i + 1}. ${esc(it.focus || it.q).slice(0, 34)}</button>`).join('')}</div>` : '';
+  const res = st.loading
+    ? `<div class="card ins-load"><div class="ins-spin"></div><div><b>Searching NICE, CKS, BNF and NHS guidance…</b><p class="muted">Parallel is reading current guidance for this patient.</p></div></div>`
+    : st.err ? `<div class="warnbox">${ic('alert')} ${esc(st.err)}</div>` : '';
+  const card = r && !st.loading ? `<div class="card ins-res">
+        <div class="card-h"><h3>${ic('flask')} ${r.focus ? 'Deep dive: ' + esc(r.focus) : 'Insight'}</h3><span class="spacer"></span><span class="chip ${r.source === 'parallel' ? 'green' : 'amber'}">${r.source === 'parallel' ? 'Live · Parallel Web API' : r.fallback ? 'Demo (live call failed)' : 'Demo data'}</span></div>
+        <div class="ins-q">“${esc(r.question)}”</div>
+        <div class="ins-head">${esc(r.headline)}</div><p class="ins-ans">${esc(r.answer)}</p>
+        ${dx.length ? `<h4>Differentials · click to explore</h4><div class="ins-dx">${dx.map((d) => { const lk = LK[d.likelihood] || LK.possible, o = st.open[d.condition]; return `<div class="ins-d ${d.likelihood === 'must-exclude' ? 'must' : ''} ${o ? 'open' : ''}">
+          <button class="ins-dh" data-act="ins-tog" data-key="${esc(key)}" data-c="${esc(d.condition)}"><span class="chip ${lk[1]}">${lk[0]}</span><b>${esc(d.condition)}</b><i>${ic('plus')}</i></button>
+          ${o ? `<div class="ins-db"><div><h5>For</h5>${insList(d.for)}</div><div><h5>Against / missing</h5>${insList(d.against)}</div><div><h5>To confirm or exclude</h5>${insList(d.next_steps)}</div>
+            <div class="ins-da"><button class="btn btn-sm btn-accent" data-act="ins-run" data-key="${esc(key)}" data-q="${esc('Tell me more about ' + d.condition + ': how to confirm or exclude it in this patient, red flags, management and when to refer')}" data-focus="${esc(d.condition)}">${ic('flask')} Explore this</button><button class="btn btn-sm" data-act="ins-rule" data-key="${esc(key)}" data-c="${esc(d.condition)}">${ic('check')} Rule out</button></div></div>` : ''}</div>`; }).join('')}</div>` : ''}
+        ${r.ask_patient?.length ? `<h4 style="margin-top:14px">Ask the patient next · tick when done</h4><div class="ins-ask-l">${r.ask_patient.map((x) => `<label><input type="checkbox" data-act="ins-ask" data-key="${esc(key)}" data-t="${esc(x)}" ${st.asked.includes(x) ? 'checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div>` : ''}
+        <div class="ins-grid" style="margin-top:14px">
+          <div><h4>Red flags and risks</h4>${insList(r.considerations)}</div>
+          <div><h4>Medication checks</h4>${insList(r.medication_checks, /None identified/i.test((r.medication_checks || [])[0] || '') ? '' : 'warn')}</div>
+          <div><h4>Suggested actions</h4>${insList(r.suggested_actions)}</div>
+          <div><h4>Tell the patient</h4>${insList(r.patient_information)}</div>
+        </div>
+        ${r.guidance?.length ? `<h4 style="margin-top:14px">Guidance</h4><div class="ins-guid">${r.guidance.map((g) => `<div><b>${esc(g.topic)}</b><span>${esc(g.point)}</span></div>`).join('')}</div>` : ''}
+        ${r.citations?.length ? `<h4 style="margin-top:14px">Sources</h4><div class="ins-src">${r.citations.slice(0, 8).map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title || new URL(c.url).hostname)}</a>`).join('')}</div>` : ''}
+        ${r.follow_ups?.length ? `<h4 style="margin-top:14px">Ask next</h4><div class="ins-chips">${r.follow_ups.map((q) => `<button class="chip ins-chip" data-act="ins-run" data-key="${esc(key)}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+        <p class="ins-disc">${esc(r.disclaimer || 'Decision support only.')}</p>
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-sm" data-act="ins-note" data-key="${esc(key)}">${ic('file')} Copy to consultation note</button></div>
+      </div>` : '';
+  return `<div class="stack" style="max-width:920px"><div class="card ins-ask">
+    <div class="card-h"><h3>${ic('flask')} Health insights</h3><span class="spacer"></span><span class="sub">Powered by Parallel Web API</span></div>
+    <p class="muted" style="font-size:13px;margin:-4px 0 10px">Ask a clinical question, add what you find on examination, then explore, rule out and refine. Only de-identified clinical details are sent (no name, NHS number or contact data): ${esc(known.join(' · ') || 'no details yet')}.</p>
+    <div class="ins-chips">${INS_CHIPS.map(([l, q]) => `<button class="chip ins-chip" data-act="ins-run" data-key="${esc(key)}" data-q="${esc(q)}">${esc(l)}</button>`).join('')}</div>
+    <textarea id="ins-q" class="ins-ta" rows="2" placeholder="Ask anything, e.g. What could explain her tiredness and low haemoglobin?" data-key="${esc(key)}" data-fld="q">${esc(st.q)}</textarea>
+    <textarea id="ins-f" class="ins-ta" rows="2" style="margin-top:8px" placeholder="Your findings (optional): examination, observations, what the patient told you. Added to every question, so insights update as you learn more." data-key="${esc(key)}" data-fld="f">${esc(st.f)}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;align-items:center"><span class="dim" style="font-size:12px">${st.items.length ? `${st.items.length} in this thread` : 'Tip: leave the question blank for an overall review'}</span><span class="spacer"></span>${st.items.length ? `<button class="btn btn-sm" data-act="ins-reset" data-key="${esc(key)}">Clear thread</button>` : ''}<button class="btn btn-accent" data-act="ins-run" data-key="${esc(key)}" ${st.loading ? 'disabled' : ''}>${ic('flask')} ${st.items.length ? 'Ask / refine' : 'Get insights'}</button></div>
+  </div>${hist}${ruledOut}${res}${card}</div>`;
+}
+function dInsights(p) { return insightsPanel('p:' + p.id, patientProfile(p), 'patient'); }
+function insProfile(key) { const base = key.startsWith('p:') ? (P(key.slice(2)) && patientProfile(P(key.slice(2)))) : (() => { const c = S.live.find((x) => x.id === key.slice(2)); return c && caseProfile(c, S.case?.hist); })(); if (!base) return null; const st = insState(key); return { ...base, gp_findings: st.f, ruled_out_by_gp: st.ruled, already_asked: st.asked }; }
+function insRerender(kind) { return kind === 'case' ? (S.case && renderCase()) : (S.drawer && renderDrawer()); }
+async function insRun(key, q, focus) {
+  const st = insState(key), kind = key.startsWith('c:') ? 'case' : 'patient';
+  const question = (q || $('#ins-q')?.value || '').trim(); if (!q) st.q = question; else st.q = '';
+  const profile = insProfile(key); if (!profile) return;
+  st.loading = true; st.err = ''; insRerender(kind);
+  try { const res = await capi('/api/insights', 'POST', { profile, question }); st.items.push({ q: question || 'Overall review', focus: focus || res.focus || '', res }); st.sel = st.items.length - 1; }
+  catch (e) { st.err = 'Could not fetch insights: ' + e.message; }
+  st.loading = false; insRerender(kind);
+}
+
+
 // ---------------------------------------------------------------- patient drawer
-const DTABS = [['summary', 'Summary'], ['results', 'Vitals & results'], ['meds', 'Medications'], ['timeline', 'Timeline'], ['care', 'Care plan'], ['consult', 'Consultation']];
+const DTABS = [['summary', 'Summary'], ['results', 'Vitals & results'], ['meds', 'Medications'], ['timeline', 'Timeline'], ['care', 'Care plan'], ['insights', 'Insights'], ['consult', 'Consultation']];
 function openPatient(id, tab = 'summary') { S.drawer = { id, tab, lab: null, tlf: 'all' }; renderDrawer(); }
 function closeDrawer() { S.drawer = null; $('#drawer-root').innerHTML = ''; }
+
+// Repaint a drawer only when its markup changed; on re-paint keep scroll and skip the entrance animation (stops the flicker on every poll).
+function paint(root, html) {
+  if (!root) return;
+  const had = !!root.firstChild;
+  if (had && root._h === html) return;
+  const bodyEl = root.querySelector('.dr-body'), sc = bodyEl ? bodyEl.scrollTop : 0;
+  root.classList.toggle('no-anim', had);
+  root.innerHTML = html; root._h = html;
+  if (had && sc) { const b = root.querySelector('.dr-body'); if (b) b.scrollTop = sc; }
+}
 function renderDrawer() {
   const p = P(S.drawer.id); if (!p) return closeDrawer();
   const tab = S.drawer.tab, inConsult = S.consult?.pid === p.id;
   const counts = { meds: medsOf(p).length, results: p.labs.length, timeline: p.encounters.length + eventsOf(p).length, care: overdue(p).length || '' };
-  const body = ({ summary: dSummary, results: dResults, meds: dMeds, timeline: dTimeline, care: dCare, consult: dConsult })[tab](p);
+  const body = ({ summary: dSummary, results: dResults, meds: dMeds, timeline: dTimeline, care: dCare, insights: dInsights, consult: dConsult })[tab](p);
   const keep = $('#cn-text')?.value;
-  $('#drawer-root').innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-label="Patient record">
+  paint($('#drawer-root'), `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-label="Patient record">
     <div class="dr-head"><div class="dr-id">${av(p, 84, 26)}<div style="min-width:0"><div class="eyebrow">Patient record${p.today ? ` · appointment ${p.today.time}` : ''}</div><h2>${esc(p.name)}</h2>
       <div class="dr-meta"><span><b>${p.age}</b> ${p.sex === 'F' ? 'female' : 'male'}</span><span>DOB <b>${p.dob}</b></span><span>NHS <span class="nhs" data-act="copy" data-copy="${p.nhs}" title="Click to copy">${p.nhs}</span></span><span>${esc(p.phone)}</span><span>Usual GP <b>${esc(p.usualGp)}</b></span></div>
       <div class="dr-flags">${p.flags.map((f) => `<span class="chip violet">${esc(f)}</span>`).join('')}${p.risk.frailty !== 'Fit' ? `<span class="chip orange">Frailty: ${p.risk.frailty}</span>` : ''}${overdue(p).length ? `<span class="chip amber">${overdue(p).length} overdue recall${overdue(p).length > 1 ? 's' : ''}</span>` : ''}${abnormal(p).length ? `<span class="chip pink">${abnormal(p).length} abnormal result${abnormal(p).length > 1 ? 's' : ''}</span>` : ''}<span class="chip">${esc(p.language)}</span></div></div>
       <div class="dr-actions">${inConsult ? `<span class="timer" data-timer>00:00</span><button class="btn btn-accent" data-act="consult-end" data-pid="${p.id}">${ic('stop')} End & save</button>` : `<button class="btn btn-accent" data-act="consult" data-pid="${p.id}">${ic('play')} Consult</button>`}<button class="btn" data-act="book" data-pid="${p.id}">${ic('cal')} Book</button><button class="btn" data-act="msg" data-pid="${p.id}">${ic('send')} Message</button><button class="btn" data-act="rx" data-pid="${p.id}">${ic('pill')} Prescribe</button><button class="btn" data-act="refer" data-pid="${p.id}">${ic('share')} Refer</button><button class="icon-btn" data-act="close" title="Close (Esc)">${ic('x')}</button></div></div>
       ${p.allergies.length ? `<div class="alert-strip">${ic('alert')} Allergies: ${p.allergies.map((a) => `${esc(a.substance)}, ${esc(a.reaction.toLowerCase())} (${esc(a.severity.toLowerCase())})`).join(' · ')}</div>` : ''}
       <div class="dtabs">${DTABS.map(([k, l]) => `<button class="dtab ${tab === k ? 'on' : ''}" data-dtab="${k}">${l}${counts[k] ? `<span class="n">${counts[k]}</span>` : ''}</button>`).join('')}</div></div>
-    <div class="dr-body">${body}</div></aside>`;
+    <div class="dr-body">${body}</div></aside>`);
   if (keep !== undefined && $('#cn-text')) $('#cn-text').value = keep;
   tick();
 }
@@ -533,7 +634,7 @@ function dConsult(p) {
 
 
 // ---------------------------------------------------------------- live case view (a Nura Health request, opened in place)
-const ROLE_L = { agent: 'Ava', user: 'Patient' };
+const ROLE_L = { agent: 'Steve', user: 'Patient' };
 function openCase(id) { if (S.drawer) closeDrawer(); S.case = { id, tab: S.case?.id === id ? S.case.tab : 'summary', hist: null }; try { history.replaceState(null, '', '#case=' + encodeURIComponent(id)); } catch {} renderCase(); loadCaseHistory(); }
 function closeCase() { S.case = null; $('#case-root')?.remove(); try { history.replaceState(null, '', '#' + S.view); } catch {} }
 async function loadCaseHistory() {
@@ -548,15 +649,64 @@ async function refreshCase() { await pollLive(); await loadCaseHistory(); render
 async function caseStatus(id, st) { try { await capi(`/api/cases/${id}`, 'PATCH', { status: st }); await refreshCase(); toast(st === 'closed' ? 'Request closed' : st === 'in_review' ? 'Marked as in review' : 'Status updated'); } catch (e) { toast(e.message); } }
 async function caseReopen(id) { try { await capi(`/api/cases/${id}/reopen`, 'POST', {}); await refreshCase(); toast('Request reopened'); } catch (e) { toast(e.message); } }
 async function caseAppt(id, aid, st) { const c = S.live.find((x) => x.id === id); try { await capi(`/api/patients/${encodeURIComponent(c.patientId)}/appointments/${aid}`, 'POST', { status: st }); await refreshCase(); toast(`Appointment ${st}`); } catch (e) { toast(e.message); } }
-function caseBook(id) {
+// ---------- free-slot finder (shared by both booking dialogs)
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function loadGpBusy() {
+  try {
+    const ps = await capi('/api/patients');
+    const lists = await Promise.all(ps.map((p) => capi(`/api/patients/${encodeURIComponent(p.id)}/appointments`).then((j) => (j.items || []).filter((a) => a.kind === 'booked' && a.status !== 'cancelled')).catch(() => [])));
+    S.busyLive = lists.flat();
+  } catch { S.busyLive = S.busyLive || []; }
+}
+// What is already in this GP's diary on a given date: today's demo list plus live bookings.
+function busyOn(date) {
+  const out = [], k = ymd(date);
+  if (k === ymd(dayDate(CDAY))) todayList().forEach((p) => { const s = toMin(p.today.time); out.push([s, s + p.today.len]); });
+  (S.busyLive || []).forEach((a) => { const d = new Date(a.at); if (ymd(d) === k) { const s = d.getHours() * 60 + d.getMinutes(); out.push([s, s + (a.duration || 10)]); } });
+  return out;
+}
+function freeSlotsOn(date, len = 10, grid) {
+  const busy = busyOn(date), now = new Date(), isToday = ymd(date) === ymd(now), from = isToday ? now.getHours() * 60 + now.getMinutes() : 0;
+  const times = grid || Array.from({ length: 57 }, (_, i) => 510 + i * 10); // 08:30 to 18:00
+  return times.filter((t) => t >= from && !(t >= 750 && t < 820) && t + len <= 1080 && !busy.some(([s, e]) => t < e && t + len > s));
+}
+function nextFreeFrom(len = 10, days = null, grid) {
+  const list = days || Array.from({ length: 10 }, (_, i) => dayDate(i)).filter((d) => d.getDay() % 6).slice(0, 6);
+  for (let i = 0; i < list.length; i++) { const f = freeSlotsOn(list[i], len, grid)[0]; if (f !== undefined) return { i, date: list[i], t: f }; }
+  return null;
+}
+const SLOT_UI = '<div class="slotbar"><button type="button" class="btn btn-sm btn-accent" id="bk-next">⚡ Assign to next free slot</button><button type="button" class="btn btn-sm" id="bk-check">Check timetable</button></div><div class="slotgrid" id="bk-slots" style="display:none"></div><div class="slotmsg" id="bk-msg"></div>';
+function wireSlots(f, { getDate, getLen, setSlot, grid, nextDays: nd }) {
+  const msg = (t) => ($('#bk-msg', f.closest('.modal') || document).textContent = t), box = () => $('#bk-slots');
+  const show = () => {
+    const date = getDate(), len = getLen(), free = freeSlotsOn(date, len, grid), sel = f.__sel;
+    box().innerHTML = free.length ? free.map((t) => `<button type="button" class="slotchip ${sel === t ? 'on' : ''}" data-t="${t}">${hhmm(t)}</button>`).join('') : '<span class="muted">No free slots this day.</span>';
+    msg(free.length ? `${free.length} free ${len}-minute slot${free.length === 1 ? '' : 's'} on ${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}.` : 'Fully booked that day. Try another date.');
+  };
+  box().onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; f.__sel = +b.dataset.t; setSlot(null, f.__sel); show(); };
+  $('#bk-check').onclick = () => { box().style.display = ''; show(); };
+  $('#bk-next').onclick = () => {
+    const nf = nextFreeFrom(getLen(), nd ? nd() : null, grid);
+    if (!nf) return msg('No free slots in the next 6 working days.');
+    f.__sel = nf.t; setSlot(nf, nf.t); if (box().style.display !== 'none') show();
+    msg(`Next free slot: ${nf.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${hhmm(nf.t)}. Press Book to confirm.`);
+  };
+  return () => { f.__sel = undefined; if (box().style.display !== 'none') show(); };
+}
+async function caseBook(id) {
   const c = S.live.find((x) => x.id === id); if (!c?.patientId) return toast('This request has no patient record yet');
+  await loadGpBusy();
   const d0 = nextDays()[0], iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  modal({ title: 'Book appointment', sub: `${esc(c.patient?.name)} · from request ${esc(c.id)}`, ok: 'Book appointment', body: `
+  const f = modal({ title: 'Book appointment', sub: `${esc(c.patient?.name)} · from request ${esc(c.id)}`, ok: 'Book appointment', body: `
     <div class="g2" style="gap:10px"><label class="f">Date<input class="inp" type="date" name="date" value="${iso(d0)}"/></label><label class="f">Time<input class="inp" type="time" name="time" value="09:00" step="300"/></label></div>
     <div class="g2" style="gap:10px"><label class="f">Type<select class="inp" name="mode"><option value="in_person">Face to face</option><option value="phone">Telephone</option><option value="video">Video</option></select></label><label class="f">Length<select class="inp" name="duration">${[10, 15, 20, 30].map((n) => `<option>${n}</option>`).join('')}</select></label></div>
+    ${SLOT_UI}
     <label class="f">Reason<input class="inp" name="reason" value="${esc(c.intake?.chief_complaint || '')}"/></label>
     <label class="f">Notes for the patient<textarea class="inp" name="notes" rows="2" placeholder="Optional"></textarea></label>`,
     onOk: (v) => { capi(`/api/patients/${encodeURIComponent(c.patientId)}/appointments`, 'POST', { at: new Date(`${v.date}T${v.time}`).toISOString(), mode: v.mode, duration: +v.duration, reason: v.reason, notes: v.notes, caseId: c.id }).then(() => { refreshCase(); toast('Appointment booked'); }).catch((e) => toast(e.message)); } });
+  const refresh = wireSlots(f, { getDate: () => new Date(`${f.date.value || ymd(d0)}T00:00`), getLen: () => +f.duration.value, setSlot: (nf, t) => { if (nf) f.date.value = ymd(nf.date); f.time.value = hhmm(t); } });
+  ['date', 'duration'].forEach((n) => f[n].addEventListener('change', refresh));
+  f.time.addEventListener('change', () => { f.__sel = toMin(f.time.value); refresh(); f.__sel = toMin(f.time.value); });
 }
 async function caseRoute(id) {
   const c = S.live.find((x) => x.id === id);
@@ -580,13 +730,13 @@ function renderCase() {
   const transcript = (c.transcript || []).filter((m) => m.role !== 'tool' || /Case file/.test(m.text));
   const ev = [...(tr.citations || []), ...(c.evidence?.results || [])].filter((x, i, a) => a.findIndex((y) => y.url === x.url) === i);
   const others = (h?.p?.cases || []).filter((x) => x.id !== c.id);
-  const ST = { intake: ['On call with Ava', 'var(--blue)'], new: ['New', 'var(--violet)'], triaged: ['Triaged', 'var(--accent)'], in_review: ['In review', 'var(--orange)'], replied: ['Replied', 'var(--green)'], closed: ['Closed', 'var(--dim)'] }[c.status] || [c.status, 'var(--dim)'];
+  const ST = { intake: ['On call with Steve', 'var(--blue)'], new: ['New', 'var(--violet)'], triaged: ['Triaged', 'var(--accent)'], in_review: ['In review', 'var(--orange)'], replied: ['Replied', 'var(--green)'], closed: ['Closed', 'var(--dim)'] }[c.status] || [c.status, 'var(--dim)'];
   const chip = (t, col) => `<span class="chip" style="color:${col};background:color-mix(in srgb, ${col} 13%, transparent)">${t}</span>`;
-  const tabs = [['summary', 'Summary'], ['conversation', 'Conversation', transcript.filter((m) => m.role !== 'tool').length], ['photos', 'Photos', c.media?.length], ['evidence', 'Guidance', ev.length], ['history', 'History', (h?.appts?.length || 0) + others.length]];
+  const tabs = [['summary', 'Summary'], ['conversation', 'Conversation', transcript.filter((m) => m.role !== 'tool').length], ['photos', 'Photos', c.media?.length], ['evidence', 'Guidance', ev.length], ['history', 'History', (h?.appts?.length || 0) + others.length], ['insights', 'Insights']];
   const kv = (rows) => `<dl class="kv2">${rows.filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<dt>Status</dt><dd>Waiting for the patient</dd>'}</dl>`;
   let body = '';
   if (tab === 'summary') body = `<div class="g2"><div class="stack">
-      <div class="card"><div class="card-h"><h3>Presenting problem</h3><span class="spacer"></span>${u ? chip(u[0], u[1]) : chip('Awaiting triage', 'var(--dim)')}</div><b style="font-size:16px">${esc(it.chief_complaint || (c.status === 'intake' ? 'Ava is talking to the patient now' : 'No complaint recorded'))}</b><p class="muted" style="font-size:13.5px;line-height:1.65;margin:8px 0 0">${esc(it.summary || '')}</p></div>
+      <div class="card"><div class="card-h"><h3>Presenting problem</h3><span class="spacer"></span>${u ? chip(u[0], u[1]) : chip('Awaiting triage', 'var(--dim)')}</div><b style="font-size:16px">${esc(it.chief_complaint || (c.status === 'intake' ? 'Steve is talking to the patient now' : 'No complaint recorded'))}</b><p class="muted" style="font-size:13.5px;line-height:1.65;margin:8px 0 0">${esc(it.summary || '')}</p></div>
       <div class="card"><div class="card-h"><h3>History</h3></div>${kv([['Onset', it.onset], ['Duration', it.duration], ['Severity', it.severity ? `${it.severity} / 10` : ''], ['Site', it.site], ['Character', it.character], ['Associated', it.associated_symptoms], ['Better / worse', it.aggravating_relieving], ['Past history', it.medical_history], ['Medication', it.medications], ['Concerns', it.patient_concerns]])}</div></div>
     <div class="stack">
       ${it.allergies && !/^(none|no|nkda)/i.test(it.allergies) ? `<div class="alert-strip" style="border-radius:14px">${ic('alert')} Allergies: ${esc(it.allergies)}</div>` : ''}
@@ -596,6 +746,7 @@ function renderCase() {
       <div class="card"><div class="card-h"><h3>Routing</h3><span class="spacer"></span>${open ? `<button class="btn btn-sm" data-act="case-route" data-cid="${c.id}">Transfer</button>` : ''}</div>${c.assignment ? `<b>${esc(c.assignment.teamLabel)}${c.assignment.staffName ? ' · ' + esc(c.assignment.staffName) : ''}</b><div class="muted" style="font-size:12.5px;margin-top:3px">${c.assignment.auto ? 'Auto-routed' : 'Routed'} by ${esc(c.assignment.by)} · ${timeAgo(c.assignment.at)}${c.assignment.note ? ` · “${esc(c.assignment.note)}”` : ''}</div>` : c.suggestedRoute ? `<span class="muted" style="font-size:13px">Suggested: <b style="color:var(--text)">${esc(c.suggestedRoute.staffName || c.suggestedRoute.team)}</b> · ${esc(c.suggestedRoute.why || '')}</span>` : '<span class="muted" style="font-size:13px">Not routed yet</span>'}</div>
       <div class="card"><div class="card-h"><h3>Appointment</h3><span class="spacer"></span><button class="btn btn-sm btn-accent" data-act="case-book" data-cid="${c.id}">${ic('cal')} Book</button></div>${c.booked ? `<b>${new Date(c.booked.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> <span class="muted" style="font-size:12.5px">· ${esc(MODE[c.booked.mode]?.[1] || c.booked.mode)} · ${esc(c.booked.status)}</span>` : `<span class="muted" style="font-size:13px">Patient asked for: ${esc(c.patient?.appointment || 'no slot given')}</span>`}</div>
       <div class="card"><div class="card-h"><h3>Contact</h3></div>${kv([['Phone', c.patient?.phone || h?.p?.admin?.phone], ['Email', c.patient?.email || h?.p?.admin?.email], ['Location', c.patient?.location], ['Language', c.patient?.languageName]])}</div></div></div>`;
+  if (tab === 'insights') body = insightsPanel('c:' + c.id, caseProfile(c, h), 'case');
   if (tab === 'conversation') body = `<div class="card" style="max-width:820px">${transcript.length ? `<div style="display:grid;gap:10px">${transcript.map((m) => m.role === 'tool' ? `<div class="dim" style="font-size:11.5px;font-weight:700;text-align:center">${esc(m.text)}</div>` : `<div style="display:flex;${m.role === 'user' ? 'justify-content:flex-end' : ''}"><div style="max-width:78%;padding:10px 14px;border-radius:${m.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px'};background:${m.role === 'user' ? 'var(--accent-soft)' : 'var(--panel-2)'};font-size:14px;line-height:1.55"><div class="dim" style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px">${ROLE_L[m.role] || m.role}${m.t ? ' · ' + new Date(m.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}</div>${esc(m.text)}</div></div>`).join('')}</div>` : `<div class="empty">${it.summary && /self-service form/.test(it.summary) ? 'The patient used the form, so there is no voice conversation.' : 'No conversation recorded yet.'}</div>`}</div>`;
   if (tab === 'photos') body = c.media?.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${c.media.map((m) => `<a class="card" href="${esc(m.url)}" target="_blank" style="padding:8px"><img src="${esc(m.url)}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--panel-2)"/><div style="font-size:12.5px;font-weight:700;margin-top:6px">${esc(m.bodyPart || 'Photo')}</div><div class="dim" style="font-size:11.5px">${timeAgo(m.createdAt)}${m.note ? ' · ' + esc(m.note) : ''}</div></a>`).join('')}</div>` : '<div class="card empty">No photos uploaded</div>';
   if (tab === 'evidence') body = `<div class="g2"><div class="card"><div class="card-h"><h3>Guidance used for triage</h3></div>${ev.map((x) => `<a href="${esc(x.url)}" target="_blank" style="display:block;padding:10px 0;border-bottom:1px solid var(--line)"><b style="font-size:13.5px">${esc(x.title)}</b><div class="muted" style="font-size:12.5px">${esc(x.excerpt || '')}</div><div class="dim mono" style="font-size:11px">${esc(x.url.replace(/^https?:\/\//, '').slice(0, 60))}</div></a>`).join('') || '<div class="empty">No sources yet</div>'}</div>
@@ -604,13 +755,13 @@ function renderCase() {
       <div class="card"><div class="card-h"><h3>Other requests from ${esc((c.patient?.name || '').split(' ')[0])}</h3><span class="sub">${others.length}</span></div>${others.map((x) => { const xu = URG[x.emergencyFlag ? 'emergency' : x.triage?.urgency]; return `<div class="li" data-ocase="${esc(x.id)}" style="grid-template-columns:1fr auto"><div class="t"><b>${esc(x.intake?.chief_complaint || 'Intake in progress')}</b><span>${esc(x.id)} · ${timeAgo(x.createdAt)}</span></div><div class="r">${xu ? chip(xu[0], xu[1]) : ''}</div></div>`; }).join('') || '<div class="empty">This is their first request</div>'}</div></div>
     <div class="card"><div class="card-h"><h3>Event log</h3></div><div style="display:grid">${(c.events || []).slice().reverse().map((e) => `<div style="display:grid;grid-template-columns:1fr auto;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><span>${esc(e.text)}</span><span class="dim" style="font-size:11.5px;white-space:nowrap">${timeAgo(e.t)}</span></div>`).join('') || '<div class="empty">No events</div>'}</div></div></div>`;
   const initials = (c.patient?.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  root.innerHTML = `<div class="scrim" data-act="case-close"></div><aside class="drawer" role="dialog" aria-label="Request">
+  paint(root, `<div class="scrim" data-act="case-close"></div><aside class="drawer" role="dialog" aria-label="Request">
     <div class="dr-head"><div class="dr-id"><span class="av" style="width:84px;height:84px;border-radius:26px;display:grid;place-items:center;font-size:28px;font-weight:800;color:#fff;background:linear-gradient(135deg,${u?.[1] || 'var(--accent)'},var(--violet))">${esc(initials)}</span><div style="min-width:0"><div class="eyebrow">Nura Health request ${esc(c.id)} · ${timeAgo(c.createdAt)}</div><h2>${esc(c.patient?.name || 'Patient')}</h2>
       <div class="dr-meta"><span><b>${esc(c.patient?.age || '—')}</b> ${esc(c.patient?.sex || '')}</span><span>${esc(c.patient?.location || '')}</span>${c.patient?.phone ? `<span>${esc(c.patient.phone)}</span>` : ''}<span>${chip(ST[0], ST[1])}</span></div>
-      <div class="dr-flags">${u ? chip(u[0], u[1]) : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Ava</span>' : ''}${tr.specialty ? `<span class="chip violet">${esc(tr.specialtyLabels?.[tr.specialty] || tr.specialty)}</span>` : ''}${c.media?.length ? `<span class="chip blue">${c.media.length} photo${c.media.length > 1 ? 's' : ''}</span>` : ''}${h?.p ? `<span class="chip">${h.p.visits} request${h.p.visits > 1 ? 's' : ''} in total</span>` : ''}</div></div>
-      <div class="dr-actions">${open ? `${c.status !== 'in_review' ? `<button class="btn" data-act="case-status" data-st="in_review" data-cid="${c.id}">Mark in review</button>` : ''}<button class="btn" data-act="case-status" data-st="closed" data-cid="${c.id}">Close request</button>` : `<button class="btn" data-act="case-reopen" data-cid="${c.id}">Reopen</button>`}<button class="btn btn-accent" data-act="case-book" data-cid="${c.id}">${ic('cal')} Book</button><button class="btn" data-act="case-route" data-cid="${c.id}">${ic('share')} Transfer</button><a class="btn" href="/doctor#${esc(c.id)}" target="_blank" title="Record a video reply in the classic console">${ic('video')} Video reply</a><button class="icon-btn" data-act="case-close" title="Close (Esc)">${ic('x')}</button></div></div>
+      <div class="dr-flags">${u ? chip(u[0], u[1]) : ''}${c.status === 'intake' ? '<span class="chip live red"><span class="d"></span>On call with Steve</span>' : ''}${tr.specialty ? `<span class="chip violet">${esc(tr.specialtyLabels?.[tr.specialty] || tr.specialty)}</span>` : ''}${c.media?.length ? `<span class="chip blue">${c.media.length} photo${c.media.length > 1 ? 's' : ''}</span>` : ''}${h?.p ? `<span class="chip">${h.p.visits} request${h.p.visits > 1 ? 's' : ''} in total</span>` : ''}</div></div>
+      <div class="dr-actions">${open ? `${c.status !== 'in_review' ? `<button class="btn" data-act="case-status" data-st="in_review" data-cid="${c.id}">Mark in review</button>` : ''}<button class="btn" data-act="case-status" data-st="closed" data-cid="${c.id}">Close request</button>` : `<button class="btn" data-act="case-reopen" data-cid="${c.id}">Reopen</button>`}<button class="btn btn-accent" data-act="case-book" data-cid="${c.id}">${ic('cal')} Book</button><button class="btn" data-act="case-route" data-cid="${c.id}">${ic('share')} Transfer</button><a class="btn" href="/doctor.html#${esc(c.id)}" target="_blank" title="Record a video reply">${ic('video')} Video reply</a><button class="icon-btn" data-act="case-close" title="Close (Esc)">${ic('x')}</button></div></div>
       <div class="dtabs">${tabs.map(([k, l, n]) => `<button class="dtab ${tab === k ? 'on' : ''}" data-ctab="${k}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div></div>
-    <div class="dr-body">${body}</div></aside>`;
+    <div class="dr-body">${body}</div></aside>`);
 }
 
 // ---------------------------------------------------------------- modals
@@ -623,15 +774,21 @@ function modal({ title, sub = '', body, ok = 'Save', onOk, danger }) {
 }
 const closeModal = () => ($('#modal-root').innerHTML = '');
 const nextDays = () => Array.from({ length: 10 }, (_, i) => i + 1).map((d) => dayDate(d)).filter((d) => d.getDay() % 6).slice(0, 6);
-function mBook(p, reason = '') {
-  modal({ title: `Book appointment`, sub: `${esc(p.name)} · NHS ${p.nhs}`, ok: 'Book appointment', body: `
+async function mBook(p, reason = '') {
+  await loadGpBusy();
+  const f = modal({ title: `Book appointment`, sub: `${esc(p.name)} · NHS ${p.nhs}`, ok: 'Book appointment', body: `
     <label class="f">Reason<input class="inp" name="reason" value="${esc(reason || (p.today?.reason ? 'Follow-up: ' + p.today.reason : ''))}" placeholder="e.g. Blood pressure review"/></label>
     <div class="row2"><label class="f">Day<select class="inp" name="day">${nextDays().map((d) => `<option>${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</option>`).join('')}</select></label>
     <label class="f">Time<select class="inp" name="time">${['08:30', '09:10', '09:50', '10:40', '11:20', '14:20', '15:30', '16:40'].map((t) => `<option>${t}</option>`).join('')}</select></label></div>
     <div class="row2"><label class="f">Type<select class="inp" name="mode"><option>Face to face</option><option>Telephone</option><option>Video</option><option>Home visit</option></select></label>
     <label class="f">With<select class="inp" name="with">${S.panel.practice.clinicians.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label></div>
+    ${SLOT_UI}
     <label class="f"><span><input type="checkbox" name="sms" checked style="width:auto;vertical-align:-2px"/> Send confirmation by SMS to ${esc(p.phone)}</span></label>`,
     onOk: (v) => { addEvent(p.id, { title: `Appointment booked: ${v.day} ${v.time}`, note: `${v.mode} with ${v.with}. ${v.reason}`, icon: 'cal' }); toast(`Booked ${p.name.split(' ')[0]} for ${v.day} at ${v.time}`); rerender(); } });
+  const grid = ['08:30', '09:10', '09:50', '10:40', '11:20', '14:20', '15:30', '16:40'].map(toMin), days = nextDays(), dsel = f.day, tsel = f.time;
+  const refresh = wireSlots(f, { grid, nextDays: () => days, getDate: () => days[dsel.selectedIndex], getLen: () => 10, setSlot: (nf, t) => { if (nf) dsel.selectedIndex = nf.i; tsel.value = hhmm(t); } });
+  dsel.addEventListener('change', refresh);
+  tsel.addEventListener('change', () => { refresh(); f.__sel = toMin(tsel.value); });
 }
 const MSG_T = { 'Results normal': (p) => `Dear ${p.name.split(' ')[0]}, your recent blood test results are normal and no action is needed. Best wishes, Dr Khan`, 'Please book a review': (p) => `Dear ${p.name.split(' ')[0]}, please book a routine appointment with the practice to review your recent results. You can book in the NHS App or call us. Dr Khan`, 'Medication change': (p) => `Dear ${p.name.split(' ')[0]}, we have made a change to your medication. Your new prescription has been sent to your pharmacy. Dr Khan`, Custom: (p) => `Dear ${p.name.split(' ')[0]}, ` };
 function mMsg(p, ibid) {
@@ -684,7 +841,7 @@ function openPal() { S.pal = { q: '', i: 0 }; renderPal(); }
 function palItems(q) {
   const ps = S.panel.patients.filter((p) => searchHit(p, q)).slice(0, q ? 8 : 5).map((p) => ({ kind: 'p', p, run: () => openPatient(p.id) }));
   const vs = VIEWS.filter(([, l]) => !q || l.toLowerCase().includes(q.toLowerCase())).map(([k, l, i]) => ({ kind: 'v', label: `Go to ${l}`, icon: i, run: () => go(k) }));
-  const acts = [{ label: 'Toggle dark mode', icon: 'moon', run: toggleTheme }, { label: 'Open classic triage view', icon: 'share', run: () => (location.href = '/doctor') }].filter((a) => !q || a.label.toLowerCase().includes(q.toLowerCase())).map((a) => ({ kind: 'a', ...a }));
+  const acts = [{ label: 'Toggle dark mode', icon: 'moon', run: toggleTheme }].filter((a) => !q || a.label.toLowerCase().includes(q.toLowerCase())).map((a) => ({ kind: 'a', ...a }));
   return [...ps, ...vs, ...acts];
 }
 function renderPal() {
@@ -725,6 +882,13 @@ function act(a, el) {
     case 'pal': return openPal();
     case 'pal-close': return closePal();
     case 'modal-close': case 'modal-x': return closeModal();
+    case 'ins-run': return insRun(el.dataset.key, el.dataset.q, el.dataset.focus);
+    case 'ins-tog': { const st = insState(el.dataset.key); st.open[el.dataset.c] = !st.open[el.dataset.c]; return insRerender(el.dataset.key.startsWith('c:') ? 'case' : 'patient'); }
+    case 'ins-rule': { const st = insState(el.dataset.key); if (!st.ruled.includes(el.dataset.c)) st.ruled.push(el.dataset.c); toast('Ruled out. It will be left out of future answers'); return insRerender(el.dataset.key.startsWith('c:') ? 'case' : 'patient'); }
+    case 'ins-unrule': { const st = insState(el.dataset.key); st.ruled = st.ruled.filter((x) => x !== el.dataset.c); return insRerender(el.dataset.key.startsWith('c:') ? 'case' : 'patient'); }
+    case 'ins-pick': { const st = insState(el.dataset.key); st.sel = +el.dataset.i; return insRerender(el.dataset.key.startsWith('c:') ? 'case' : 'patient'); }
+    case 'ins-reset': { const st = insState(el.dataset.key); st.items = []; st.sel = -1; st.ruled = []; st.asked = []; st.open = {}; return insRerender(el.dataset.key.startsWith('c:') ? 'case' : 'patient'); }
+    case 'ins-note': { const st = S.ins[el.dataset.key]; const r = st?.items?.[st.sel]?.res; if (!r) return; const txt = `Decision support (${r.source === 'parallel' ? 'Parallel' : 'demo'}): ${r.headline}\nDifferentials: ${(r.differentials || []).filter((d) => !st.ruled.includes(d.condition)).map((d) => d.condition).join('; ')}${st.ruled.length ? '\nRuled out: ' + st.ruled.join('; ') : ''}\nConsider: ${(r.considerations || []).join('; ')}\nActions: ${(r.suggested_actions || []).join('; ')}`; navigator.clipboard?.writeText(txt); return toast('Copied. Paste it into the consultation note'); }
     case 'copy': navigator.clipboard?.writeText(el.dataset.copy); return toast('NHS number copied');
     case 'consult': S.consult = { pid, start: Date.now() }; L('status')[pid] = 'in'; persist(); openPatient(pid, 'consult'); render(); return toast(`Consultation started with ${p.name.split(' ')[0]}`);
     case 'consult-end': { const txt = $('#cn-text')?.value?.trim(); const secs = Math.round((Date.now() - (S.consult?.start || Date.now())) / 1000); addEvent(pid, { title: `Consultation (${p.today ? MODE[p.today.mode][1] : 'Face to face'}, ${Math.max(1, Math.round(secs / 60))} min)`, note: txt || p.today?.reason || 'Consultation completed', icon: 'person' }); L('status')[pid] = 'done'; S.consult = null; persist(); render(); return toast('Consultation saved to record'); }
@@ -745,6 +909,8 @@ function act(a, el) {
   }
 }
 
+document.addEventListener('input', (e) => { const t = e.target; if (t.dataset?.fld && S.ins?.[t.dataset.key]) S.ins[t.dataset.key][t.dataset.fld] = t.value; });
+document.addEventListener('change', (e) => { const t = e.target; if (t.dataset?.act === 'ins-ask') { const st = insState(t.dataset.key); st.asked = t.checked ? [...new Set([...st.asked, t.dataset.t])] : st.asked.filter((x) => x !== t.dataset.t); } });
 document.addEventListener('click', (e) => {
   const t = e.target;
   const a = t.closest('[data-act]');
@@ -789,10 +955,18 @@ setInterval(tick, 1000);
 
 // ---------------------------------------------------------------- live data
 async function pollLive() {
-  try { const r = await fetch('/api/cases', { cache: 'no-store' }); if (!r.ok) throw 0; const list = await r.json(); S.live = list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); S.liveErr = false; }
-  catch { S.liveErr = true; }
+  let changed = false;
+  try {
+    const r = await fetch('/api/cases', { cache: 'no-store' }); if (!r.ok) throw 0;
+    const raw = await r.text(); const list = JSON.parse(raw);
+    changed = raw !== S._liveSig || S.liveErr; S._liveSig = raw;
+    S.live = list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); S.liveErr = false;
+  } catch { changed = !S.liveErr; S.liveErr = true; }
+  if (!changed) return; // nothing new: leave the page alone, no redraw, no flash
+  const keepScroll = $('#content').scrollTop;
+  $('#content').classList.add('no-anim');
   if (S.case && !$('#modal-root').innerHTML && !document.activeElement?.matches?.('#case-root textarea, #case-root input')) renderCase();
-  if (['overview', 'triage'].includes(S.view) && !S.pal && !$('#modal-root').innerHTML && !document.activeElement.closest?.('.content input')) render(); else renderNav();
+  if (['overview', 'triage'].includes(S.view) && !S.pal && !$('#modal-root').innerHTML && !document.activeElement.closest?.('.content input')) { render(); $('#content').scrollTop = keepScroll; } else renderNav();
 }
 
 // signed-in GP (from the home-page sign-in) replaces the demo name

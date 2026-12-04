@@ -23,7 +23,7 @@ The hackathon v0 tables (`patients`, `submissions`, `submission_media`, `appoint
 | Table | One row per | Key columns (copied out for querying) | Full app object |
 |---|---|---|---|
 | `patients` | person (id = app patient key, e.g. `sarah-ahmed-29`) | full_name, age, sex, dob, nhs_number, phone, email, language, location | `data` (admin record: appointments, research, notes) |
-| `cases` | check-in with Ava (id = `FL-1234`) | patient_id → patients, status, demo, urgency, red_flag_probability, specialty, chief_complaint, assigned_to | `data` (intake, transcript, triage, evidence, events, replies…) |
+| `cases` | check-in with Steve (id = `FL-1234`) | patient_id → patients, status, demo, urgency, red_flag_probability, specialty, chief_complaint, assigned_to | `data` (intake, transcript, triage, evidence, events, replies…) |
 | `appointments` | booked appointment | patient_id → patients, case_id, starts_at, mode, duration_min, reason, notes, status, booked_by | `data` |
 | `media` | photo/video a patient sent | case_id → cases, kind, body_part, note, local_url, storage_path | file in `firstlook-media` |
 | `messages` | doctor reply (text/audio/video) | case_id → cases, kind, status, language, body, audio_url, video_url | `data` |

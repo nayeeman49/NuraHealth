@@ -12,8 +12,6 @@ const research = await import('./lib/research.js');
 const routing = await import('./lib/routing.js');
 const clinical = await import('./lib/clinical.js');
 const eleven = await import('./lib/eleven.js');
-const veed = await import('./lib/veed.js');
-const { publicUrlFor, candidateUrls } = await import('./lib/publish.js');
 const { seedCases } = await import('./lib/seed.js');
 
 const PUBLIC = path.resolve(process.cwd(), 'public');
@@ -71,7 +69,10 @@ const MIME = {
 function serveStatic(req, res, urlPath) {
   let p = decodeURIComponent(urlPath);
   if (p === '/') p = '/index.html';
-  if (['/patient', '/doctor', '/about', '/admin', '/me'].includes(p)) p += '.html';
+  // The original doctor and admin pages are retired: always serve the new dashboards.
+  if (['/doctor', '/gp'].includes(p)) p = '/gp.html';
+  if (['/admin-classic', '/admin-classic.html'].includes(p)) p = '/admin.html';
+  if (['/patient', '/about', '/admin', '/me'].includes(p)) p += '.html';
   const abs = path.join(PUBLIC, p);
   if (!abs.startsWith(PUBLIC) || !fs.existsSync(abs) || fs.statSync(abs).isDirectory()) return send(res, 404, { error: 'Not found' });
   const stat = fs.statSync(abs);
@@ -96,9 +97,7 @@ function capabilities() {
     voiceAgent: !!c.agentId,
     eleven: !!c.elevenKey,
     parallel: !!c.parallelKey,
-    veed: !!c.veedKey && !!c.elevenKey,
     publicBaseUrl: !!c.publicBaseUrl,
-    resolution: c.veedResolution,
     defaultLocation: c.defaultLocation,
     languages: LANGUAGES,
     nurseIntroVideo: fs.existsSync(path.join(MEDIA, 'nurse-intro.mp4')) ? '/media/nurse-intro.mp4' : null,
@@ -111,7 +110,6 @@ function doctorProfile() {
     name: db.doctor.name || c.doctorName,
     title: db.doctor.title || c.doctorTitle,
     photoUrl: db.doctor.photo ? '/' + db.doctor.photo : null,
-    defaultFaceUrl: c.defaultFaceUrl,
     voiceId: db.doctor.voiceId || c.doctorVoiceId,
     voiceCloned: !!db.doctor.voiceId,
   };
@@ -127,13 +125,8 @@ route('GET', '/api/check', async (req, res) => {
     run('elevenlabs', async () => { if (!c.elevenKey) throw new Error('ELEVENLABS_API_KEY not set'); const s = await eleven.me(); return `${s.tier || 'ok'} · ${s.character_count ?? '?'}/${s.character_limit ?? '?'} chars`; }),
     run('agent', async () => { if (!c.agentId) throw new Error('ELEVENLABS_AGENT_ID not set (run npm run setup-agent)'); if (c.elevenKey) await eleven.signedUrl(c.agentId); return c.agentId; }),
     run('parallel', async () => { if (!c.parallelKey) throw new Error('PARALLEL_API_KEY not set'); const r = await parallel.nearby({ patient: { location: c.defaultLocation } }, 'self_care'); return `${r.results.length} places near ${c.defaultLocation}`; }),
-    run('veed', async () => {
-      if (!c.veedKey) throw new Error('VEED_API_KEY not set');
-      try { await veed.fabric.get('00000000-0000-0000-0000-000000000000'); return 'ok'; } catch (e) { if (e.status === 404 || e.status === 422 || e.status === 400) return 'key accepted'; throw e; }
-    }),
   ]);
-  out.publicMedia = c.publicBaseUrl ? { ok: true, detail: c.publicBaseUrl } : { ok: true, detail: 'No PUBLIC_BASE_URL: VEED media goes via a temporary file host (tmpfiles → catbox → uguu → litterbox)' };
-  send(res, 200, out);
+    send(res, 200, out);
 });
 
 route('GET', '/api/events', (req, res) => {
@@ -166,10 +159,10 @@ route('POST', '/api/cases', async (req, res) => {
     triage: { status: 'waiting' }, evidence: { status: 'waiting' }, nearby: { status: 'waiting' }, replies: [], events: [],
   };
   c.patientId = patientKey(c.patient);
-  logEvent(c, 'call', `Check-in for ${c.patient.appointment || 'appointment'}; voice call with Ava started${c.demo ? ' (demo mode)' : ''}`);
+  logEvent(c, 'call', `Check-in for ${c.patient.appointment || 'appointment'}; voice call with Steve started${c.demo ? ' (demo mode)' : ''}`);
   db.cases.unshift(c);
   touch(c);
-  broadcast('notify', { kind: 'intake_started', caseId: c.id, title: `${c.patient.name} started a consultation`, body: 'Live intake with Ava' });
+  broadcast('notify', { kind: 'intake_started', caseId: c.id, title: `${c.patient.name} started a consultation`, body: 'Live intake with Steve' });
   send(res, 201, c);
 });
 
@@ -189,7 +182,7 @@ route('PATCH', '/api/cases/:id', async (req, res, { id }) => {
   if (b.emergencyFlag && !c.emergencyFlag) {
     c.emergencyFlag = { reason: String(b.emergencyFlag.reason || 'Red flag reported'), at: new Date().toISOString() };
     broadcast('notify', { kind: 'emergency', caseId: c.id, title: `Emergency flagged: ${c.patient.name}`, body: c.emergencyFlag.reason });
-    logEvent(c, 'alert', `Red flag raised by Ava: ${c.emergencyFlag.reason}`);
+    logEvent(c, 'alert', `Red flag raised by Steve: ${c.emergencyFlag.reason}`);
   }
   if (b.contact && typeof b.contact === 'object') {
     const phone = String(b.contact.phone || '').replace(/[^\d+ ()-]/g, '').trim().slice(0, 25);
@@ -247,7 +240,7 @@ route('POST', '/api/cases/:id/submit', async (req, res, { id }) => {
   c.status = 'new';
   c.submittedAt = new Date().toISOString();
   if (b.source === 'self') c.source = 'self';
-  logEvent(c, 'submit', c.source === 'self' ? 'Patient filled in the notes themselves (voice dictation or typing)' : b.by === 'doctor' ? 'Notes submitted by the doctor (call ended early)' : b.by === 'patient' ? 'Notes submitted when the call ended' : 'Ava submitted the notes');
+  logEvent(c, 'submit', c.source === 'self' ? 'Patient filled in the notes themselves (voice dictation or typing)' : b.by === 'doctor' ? 'Notes submitted by the doctor (call ended early)' : b.by === 'patient' ? 'Notes submitted when the call ended' : 'Steve submitted the notes');
   c.triage = { status: 'pending' }; c.evidence = { status: 'pending' }; c.nearby = { status: 'pending' };
   touch(c);
   broadcast('notify', { kind: 'new_case', caseId: c.id, title: `New case: ${c.patient.name}`, body: c.intake.chief_complaint || 'Case submitted' });
@@ -294,6 +287,18 @@ route('POST', '/api/cases/:id/research', async (req, res, { id }) => {
   if (!researchRuns.get(c.id)) { c.research = { status: 'running', steps: [] }; touch(c); startResearch(c); }
   send(res, 202, { ok: true });
 });
+const insightCache = new Map();
+route('POST', '/api/insights', async (req, res) => {
+  const b = await readJson(req);
+  const profile = research.cleanProfile(b.profile);
+  const question = String(b.question || '').slice(0, 500);
+  const key = JSON.stringify([profile, question]);
+  const hit = insightCache.get(key);
+  if (hit && Date.now() - hit.t < 10 * 60 * 1000) return send(res, 200, hit.v);
+  const v = await research.insights(profile, question);
+  if (!v.fallback) { insightCache.set(key, { t: Date.now(), v }); if (insightCache.size > 100) insightCache.delete(insightCache.keys().next().value); }
+  send(res, 200, v);
+});
 route('POST', '/api/patients/:id/research', async (req, res, { id }) => {
   const p = patientSummary(id); if (!p) return send(res, 404, { error: 'No such patient' });
   const cur = db.patients[id] || (db.patients[id] = {});
@@ -313,7 +318,9 @@ route('GET', '/api/staff', (req, res) => send(res, 200, { teams: routing.TEAMS, 
 route('POST', '/api/staff', async (req, res) => {
   const b = await readJson(req);
   if (!b.name || !routing.TEAMS[b.team]) return send(res, 400, { error: 'Name and a valid team are required' });
-  const s = { id: uid('st_'), name: String(b.name).slice(0, 80), role: String(b.role || routing.TEAMS[b.team].label).slice(0, 80), team: b.team, active: true };
+  const s = { id: uid('st_'), name: String(b.name).slice(0, 80), role: String(b.role || routing.TEAMS[b.team].label).slice(0, 80), team: b.team, active: b.status === 'invited' ? false : true };
+  for (const k of ['email', 'phone', 'roleKey', 'status', 'invitedBy', 'invitedAt']) if (b[k] != null) s[k] = String(b[k]).slice(0, 120);
+  if (!s.status) s.status = 'active';
   db.staff.push(s); save(); broadcast('staff', {}); send(res, 201, s);
 });
 route('PATCH', '/api/staff/:id', async (req, res, { id }) => {
@@ -322,7 +329,14 @@ route('PATCH', '/api/staff/:id', async (req, res, { id }) => {
   if (b.team && routing.TEAMS[b.team]) s.team = b.team;
   if (typeof b.active === 'boolean') s.active = b.active;
   if (b.role) s.role = String(b.role).slice(0, 80);
+  if (b.name) s.name = String(b.name).slice(0, 80);
+  for (const k of ['email', 'phone', 'roleKey', 'status', 'invitedAt', 'lastActive']) if (b[k] != null) s[k] = String(b[k]).slice(0, 120);
   save(); broadcast('staff', {}); send(res, 200, s);
+});
+route('DELETE', '/api/staff/:id', async (req, res, { id }) => {
+  const i = db.staff.findIndex((x) => x.id === id); if (i < 0) return send(res, 404, { error: 'No such staff member' });
+  if (db.staff[i].status !== 'invited') return send(res, 400, { error: 'Only pending invites can be removed. Deactivate active staff instead.' });
+  db.staff.splice(i, 1); save(); broadcast('staff', {}); send(res, 200, { ok: true });
 });
 
 function assignCase(c, { team, staffId, note = '', priority, by = 'Admin', role = 'admin', auto = false }) {
@@ -380,42 +394,38 @@ route('POST', '/api/cases/:id/retriage', async (req, res, { id }) => {
   touch(c); send(res, 200, c); enrich(c);
 });
 
-// ---------------------------------------------------------------- doctor video reply
+// ---------------------------------------------------------------- doctor voice reply
 route('POST', '/api/cases/:id/reply', async (req, res, { id }) => {
   const c = getCase(id); if (!c) return send(res, 404, { error: 'No such case' });
   const b = await readJson(req);
   const text = String(b.text || '').trim().slice(0, 1200);
   if (!text) return send(res, 400, { error: 'Write a message first' });
   const C = cfg();
-  const mode = C.elevenKey && C.veedKey ? 'veed' : C.elevenKey ? 'audio' : 'fallback';
-  const dubTo = b.translate && c.patient.language !== 'en' ? c.patient.language : null;
+  const mode = C.elevenKey ? 'audio' : 'fallback';
   const reply = {
     id: uid('r_'), text, createdAt: new Date().toISOString(), status: 'processing', kind: mode,
-    language: dubTo || 'en', resolution: C.veedResolution, steps: [],
+    language: 'en', steps: [],
     estSeconds: Math.max(3, Math.round(text.split(/\s+/).length / 2.6)),
   };
-  reply.estCost = mode === 'veed' ? veed.estimateCost(reply.estSeconds, C.veedResolution, !!dubTo) : 0;
-  const plan = mode === 'veed'
-    ? [['voice', `Speaking in ${doctorProfile().voiceCloned ? "the doctor's cloned voice" : "the doctor's voice"} · ElevenLabs`], ['host', 'Preparing media'], ['face', 'Animating the doctor · VEED Fabric 1.0'], ...(dubTo ? [['dub', `Dubbing into ${LANGUAGES[dubTo]} · VEED Dubbing`]] : []), ['deliver', 'Delivering to patient']]
-    : mode === 'audio'
-      ? [['voice', "Speaking in the doctor's voice · ElevenLabs"], ['deliver', 'Delivering to patient (no VEED key: audio + photo)']]
-      : [['voice', 'Preparing message (demo mode, no API keys)'], ['deliver', 'Delivering to patient']];
+  const plan = mode === 'audio'
+    ? [['voice', `Speaking in ${doctorProfile().voiceCloned ? "the doctor's cloned voice" : "the doctor's voice"} · ElevenLabs`], ['deliver', 'Delivering to patient']]
+    : [['voice', 'Preparing message (demo mode, no API keys)'], ['deliver', 'Delivering to patient']];
   reply.steps = plan.map(([key, label]) => ({ key, label, status: 'pending' }));
   c.replies.push(reply);
   c.status = 'in_review';
-  logEvent(c, 'reply', `Video message requested (${mode === 'veed' ? `VEED ${C.veedResolution}` : mode})${dubTo ? `, dubbed to ${LANGUAGES[dubTo]}` : ''}`);
+  logEvent(c, 'reply', `Voice message requested (${mode})`);
   touch(c);
   send(res, 202, reply);
-  runReply(c, reply, { mode, dubTo }).catch((e) => {
+  runReply(c, reply, { mode }).catch((e) => {
     console.error('reply failed:', e.message);
     reply.status = 'error'; reply.error = e.message;
-    logEvent(c, 'error', `Video message failed: ${e.message.slice(0, 140)}`);
+    logEvent(c, 'error', `Voice message failed: ${e.message.slice(0, 140)}`);
     const cur = reply.steps.find((s) => s.status === 'running'); if (cur) cur.status = 'error';
     touch(c);
   });
 });
 
-async function runReply(c, reply, { mode, dubTo }) {
+async function runReply(c, reply, { mode }) {
   const C = cfg();
   const doc = doctorProfile();
   const step = async (key, fn) => {
@@ -437,63 +447,11 @@ async function runReply(c, reply, { mode, dubTo }) {
       fs.writeFileSync(path.join(PUBLIC, audioRel), audio);
       reply.audioUrl = '/' + audioRel;
     });
-    if (mode === 'veed') {
-      let imageUrl = C.defaultFaceUrl;
-      await step('host', async () => { if (db.doctor.photo) imageUrl = await publicUrlFor(db.doctor.photo); });
-      let veedVideoUrl = null, lastErr = null;
-      const tried = [];
-      try {
-        await step('face', async (s) => {
-          for await (const cand of candidateUrls(audioRel)) {
-            tried.push(cand.host);
-            console.log(`  VEED inputs → image: ${imageUrl}\n                audio: ${cand.url} (${cand.host})`);
-            try {
-              const job = await veed.fabric.submit({ image_url: imageUrl, audio_url: cand.url, resolution: C.veedResolution });
-              reply.fabricJobId = job.job_id;
-              const done = job.status === 'COMPLETED' ? job : await veed.waitFor(veed.fabric, job.job_id, { onTick: (_, ms) => { s.elapsed = ms; touch(c); } });
-              veedVideoUrl = done.result?.video?.url;
-              if (!veedVideoUrl) throw new Error('VEED finished without a video URL');
-              reply.creditsCharged = done.credits_charged;
-              break;
-            } catch (e) {
-              lastErr = e;
-              console.log(`  VEED rejected audio from ${cand.host}: ${e.message}`);
-              if (!/input_validation|transload_failed|invalid_file/i.test(e.message)) throw e;
-              s.label = `Animating the doctor · VEED Fabric 1.0 (retrying with another host)`; touch(c);
-            }
-          }
-          if (!veedVideoUrl) throw lastErr || new Error('No media host was reachable');
-          const rel = `media/reply_${reply.id}.mp4`;
-          await veed.download(veedVideoUrl, path.join(PUBLIC, rel));
-          reply.videoUrl = '/' + rel;
-        });
-      } catch (e) {
-        // Never dead-end the demo: deliver the doctor's voice message instead of the video.
-        const s = reply.steps.find((x) => x.key === 'face');
-        s.status = 'error'; s.label = 'VEED video unavailable, sending as a voice message';
-        reply.kind = 'audio'; reply.videoError = `${e.message}${tried.length ? ` (tried: ${tried.join(', ')})` : ''}`;
-        for (const x of reply.steps) if (x.key === 'dub') { x.status = 'error'; x.label = 'Dubbing skipped (no video)'; }
-        logEvent(c, 'error', `VEED failed (${reply.videoError.slice(0, 160)}); sent as a voice message`);
-        console.log(`  VEED failed after ${tried.length} attempt(s); delivering audio instead.`);
-        touch(c);
-      }
-      if (dubTo && veedVideoUrl) {
-        await step('dub', async (s) => {
-          const job = await veed.dubbing.submit({ video_url: veedVideoUrl, source_language: 'en', target_language: dubTo });
-          const done = job.status === 'COMPLETED' ? job : await veed.waitFor(veed.dubbing, job.job_id, { onTick: (_, ms) => { s.elapsed = ms; touch(c); } });
-          const url = done.result?.video?.url;
-          if (!url) throw new Error('Dubbing finished without a video URL');
-          const rel = `media/reply_${reply.id}_${dubTo}.mp4`;
-          await veed.download(url, path.join(PUBLIC, rel));
-          reply.dubbedVideoUrl = '/' + rel;
-        });
-      }
-    }
     await step('deliver', () => sleep(300));
   }
   reply.status = 'ready';
   reply.readyAt = new Date().toISOString();
-  logEvent(c, 'reply', `Video message delivered to patient${reply.creditsCharged ? ` (${reply.creditsCharged} VEED credits)` : ''}`);
+  logEvent(c, 'reply', 'Voice message delivered to patient');
   c.status = 'replied';
   touch(c);
   broadcast('notify', { kind: 'reply_ready', caseId: c.id, title: `${doc.name} replied`, body: reply.text.slice(0, 80) });
@@ -502,7 +460,7 @@ async function runReply(c, reply, { mode, dubTo }) {
 // ---------------------------------------------------------------- patients (profiles, history, call logs)
 const NONE = /^(none|no known|nkda|nil|n\/a|no\b)/i;
 function syntheticEvents(c) {
-  const ev = [{ t: c.createdAt, type: 'call', text: 'Voice call with Ava started' }];
+  const ev = [{ t: c.createdAt, type: 'call', text: 'Voice call with Steve started' }];
   for (const m of c.media || []) ev.push({ t: m.createdAt, type: 'media', text: `Photo received${m.bodyPart ? ` (${m.bodyPart})` : ''}` });
   if (c.submittedAt) ev.push({ t: c.submittedAt, type: 'submit', text: 'Notes submitted' });
   if (c.triage?.urgency) ev.push({ t: c.submittedAt || c.createdAt, type: 'triage', text: `Priority: ${c.triage.urgency}` });
@@ -634,11 +592,11 @@ route('POST', '/api/doctor/voice', async (req, res) => {
   } catch (e) { send(res, 502, { error: e.message }); }
 });
 
-// Ava's voice for the guided questions on the self-service form (cached: the same questions repeat).
+// Steve's voice for the guided questions on the self-service form (cached: the same questions repeat).
 const ttsCache = new Map();
 route('POST', '/api/tts', async (req, res) => {
   const c = cfg();
-  if (!c.elevenKey) return send(res, 501, { error: 'Set ELEVENLABS_API_KEY for Ava\'s voice.' });
+  if (!c.elevenKey) return send(res, 501, { error: 'Set ELEVENLABS_API_KEY for Steve\'s voice.' });
   const { text } = await readJson(req);
   const t = String(text || '').trim().slice(0, 600);
   if (!t) return send(res, 400, { error: 'No text.' });
@@ -771,8 +729,8 @@ server.listen(C.port, () => {
   const tick = (b) => (b ? '\x1b[32m✓\x1b[0m' : '\x1b[33m–\x1b[0m');
   console.log(`\n  ${C.appName} is running\n`);
   console.log(`  Patient app      http://localhost:${C.port}/patient`);
-  console.log(`  Doctor dashboard http://localhost:${C.port}/doctor\n`);
-  console.log(`  ${tick(C.elevenKey)} ElevenLabs key   ${tick(C.agentId)} Voice agent   ${tick(C.parallelKey)} Parallel   ${tick(C.veedKey)} VEED   ${tick(C.publicBaseUrl)} Public URL`);
+  console.log(`  GP dashboard http://localhost:${C.port}/gp.html   Admin http://localhost:${C.port}/admin\n`);
+  console.log(`  ${tick(C.elevenKey)} ElevenLabs key   ${tick(C.agentId)} Voice agent   ${tick(C.parallelKey)} Parallel   ${tick(C.publicBaseUrl)} Public URL`);
   if (!C.agentId) console.log('  Patient app will run the scripted demo until ELEVENLABS_AGENT_ID is set (npm run setup-agent).');
   console.log('');
 });

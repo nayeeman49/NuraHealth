@@ -7,62 +7,70 @@
 <meta name="description" content="Nura Health is a complete platform for GP practices: AI patient check-in, interactive AI-powered dashboards for clinicians and practice teams, and secure, UK-hosted patient data." />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%230f9b8e'/><circle cx='50' cy='50' r='18' fill='white'/></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/css/home.css" />
+<link rel="stylesheet" href="/css/home-v2.css" />
 </head>
 <body>
 
 <!-- ============================== NAV ============================== -->
 <header class="nav" id="nav">
-  <a class="brand" href="/" aria-label="Nura Health home"><span class="mark"></span>Nura Health <em class="ai-tag">AI</em></a>
+  <a class="brand" href="/" aria-label="Nura Health home"><span class="mark"></span>Nura Health</a>
   <nav class="links">
-    <a href="#platform">Platform</a><a href="#product">Dashboards</a><a href="#security">Security</a><a href="#how">How it works</a><a href="#about">About</a><a href="#faq">FAQ</a><a href="#contact">Contact</a>
+    <a href="#platform">Platform</a><a href="#product">Dashboards</a><a href="#security">Security</a><a href="#how">How it works</a><a href="#about">About</a><a href="#faq">FAQ</a>
   </nav>
   <span class="grow"></span>
-  <button class="btn ghost" data-login="gp">Log in</button>
-  <a class="btn light" href="#start">Start check-in</a>
+  <button class="nav-link" data-login="gp">Login Dashboard Demo</button>
+  <a class="nav-link" href="#start">Start check-in</a>
+  <a class="btn light sm" href="#contact">Book a demo</a>
+  <i class="nav-prog" id="nav-prog" aria-hidden="true"></i>
   <button class="burger" id="burger" aria-label="Menu"><i></i><i></i></button>
 </header>
 
 <!-- ============================== HERO ============================== -->
-<section class="hero" id="top">
+<section class="hero hx" id="top">
   <div class="hero-bg" aria-hidden="true">
-    <video autoplay muted loop playsinline poster="/img/firstlook-loop.jpg"><source src="/img/firstlook-loop.mp4" type="video/mp4" /></video>
-    <div class="orb o1"></div><div class="orb o2"></div>
+    <!-- Swap the video: drop your own footage at public/img/hero.mp4 (and an optional hero.jpg poster). The abstract loop is the fallback. -->
+    <!-- Hero photo: when public/img/hero-photo-*.jpg exist they replace the video automatically (see js/home.js). -->
+    <img class="hero-photo" alt="" decoding="async" fetchpriority="high" src="/img/hero-photo-2560.jpg" srcset="/img/hero-photo-1600.jpg 1600w, /img/hero-photo-2560.jpg 2576w" sizes="100vw" />
+    <video id="hero-video" autoplay muted loop playsinline preload="auto" disablepictureinpicture poster="/img/hero.jpg"><source src="/img/hero.mp4" type="video/mp4" /><source src="/img/firstlook-loop.mp4" type="video/mp4" /></video>
   </div>
   <canvas id="wave" aria-hidden="true"></canvas>
-  <div class="hero-in">
-    <div class="hero-copy">
-      <span class="pill rv"><i></i>The complete AI platform for NHS GP practices</span>
-      <h1 class="rv" style="--d:1">Your whole practice, <em>on one intelligent platform.</em></h1>
-      <p class="lead rv" style="--d:2">Nura Health joins up everything from the first patient contact to the follow-up: an AI check-in that starts the appointment before the patient arrives, interactive AI-powered dashboards for clinicians and the practice team, and secure, UK-hosted patient data underneath it all.</p>
-      <div class="hero-cta rv" style="--d:3"><a class="btn light lg" href="#platform">Explore the platform</a><a class="btn glass lg" href="#how"><span class="play"></span>See how it works</a></div>
-      <ul class="hero-pts rv" style="--d:4"><li>AI patient check-in</li><li>Interactive dashboards</li><li>Secure data</li></ul>
-      <div class="status rv" style="--d:4" id="status" aria-live="polite"></div>
-    </div>
-
-    <div class="start rv" style="--d:2" id="start">
-      <div class="start-h"><span class="start-tag">For patients</span><h2>Start your check-in</h2><p>Your appointment starts before you arrive. Takes about two minutes. Choose how you'd like to tell us.</p></div>
-      <a class="choice ava" id="go-ava" href="/patient?mode=live">
-        <span class="ci"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></span>
-        <span class="ct"><b>Talk to AI</b><span id="ava-sub">A short voice conversation with our AI nurse. She asks, you answer, just like a phone call.</span></span>
-        <span class="arrow">→</span>
-      </a>
-      <a class="choice form" id="go-form" href="/patient?mode=self">
-        <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
-        <span class="ct"><b>Fill in the form</b><span>Prefer to type? Answer the same questions one at a time, at your own pace.</span></span>
-        <span class="arrow">→</span>
-      </a>
-      <a class="mine" href="/me">Already sent a request? <b>Open my dashboard</b></a>
-    </div>
+  <div class="hx-in">
+    <h1 id="hx-title">Every appointment, ready before it starts with AI</h1>
+    <p class="lead hx-a" style="--d:1">The AI front door for GP practices, working alongside your clinicians from first contact to follow-up.</p>
+    <div class="hx-cta hx-a" style="--d:2"><a class="btn light" href="#start">Start check-in</a><a class="btn outline" href="#how">See how it works</a></div>
+    <ul class="hx-badges hx-a" style="--d:3"><li>UK-hosted data</li><li>Clinician in the loop</li><li>NHS and NICE grounded</li></ul>
+    <div class="status rv" style="--d:3" id="status" aria-live="polite"></div>
   </div>
-  <a class="scroll-hint" href="#transcript" aria-label="Scroll"><span></span></a>
 </section>
 
 <!-- ============================== BUILT WITH ============================== -->
 <section class="strip">
-  <span>Built with</span>
-  <div class="logos"><b class="lg-11">ElevenLabs</b><b class="lg-pa">Parallel</b><b class="lg-ve">VEED</b><b class="lg-nhs">NHS guidance</b><b class="lg-nice">NICE CKS</b></div>
+  <div class="marquee" aria-label="Built with ElevenLabs, Parallel and Supabase, guided by NHS and NICE guidance">
+    <div class="mq-track"><div class="mq-grp"><span class="mq-i"><b class="lg-11">ElevenLabs</b></span><span class="mq-i"><b class="lg-pa">Parallel</b></span><span class="mq-i"><b class="lg-sb">Supabase</b></span><span class="mq-i"><b class="lg-nhs">NHS guidance</b></span><span class="mq-i"><b class="lg-nice">NICE CKS</b></span><span class="mq-i"><b class="lg-gdpr">UK GDPR</b></span><span class="mq-i"><b class="lg-uk">UK-hosted data</b></span></div><div class="mq-grp" aria-hidden="true"><span class="mq-i"><b class="lg-11">ElevenLabs</b></span><span class="mq-i"><b class="lg-pa">Parallel</b></span><span class="mq-i"><b class="lg-sb">Supabase</b></span><span class="mq-i"><b class="lg-nhs">NHS guidance</b></span><span class="mq-i"><b class="lg-nice">NICE CKS</b></span><span class="mq-i"><b class="lg-gdpr">UK GDPR</b></span><span class="mq-i"><b class="lg-uk">UK-hosted data</b></span></div></div>
+  </div>
+</section>
+
+<!-- ============================== START (patients) ============================== -->
+<section class="sec white start-sec" id="start-sec">
+  <div class="sec-h center rv"><span class="kicker">For patients</span><h2>Start your check-in. <em>Your appointment begins before you arrive.</em></h2></div>
+  <div class="start rv" style="--d:1" id="start">
+    <div class="start-h"><p>Takes about two minutes. Choose how you would like to tell us.</p></div>
+    <div class="start-grid">
+      <a class="choice ava" id="go-ava" href="/patient?mode=live">
+        <span class="ci"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></span>
+        <span class="ct"><b>Talk to AI</b><span id="ava-sub">A short voice conversation with our AI nurse. It asks, you answer, just like a phone call.</span></span>
+        <span class="arrow">→</span>
+      </a>
+      <a class="choice form" id="go-form" href="/patient?mode=self">
+        <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+        <span class="ct"><b>Fill in the form</b><span>Prefer to type? Answer the same questions one at a time, at your own pace.</span></span>
+        <span class="arrow">→</span>
+      </a>
+    </div>
+    <a class="mine" href="/me">Already sent a request? <b>Open my dashboard</b></a>
+  </div>
 </section>
 
 <!-- ============================== PLATFORM ============================== -->
@@ -73,7 +81,7 @@
       <div class="plat-ic t1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></div>
       <span class="plat-n">01 · Patient check-in</span>
       <h3>An AI front door that patients actually like</h3>
-      <p>Patients talk to Ava, our AI nurse, or fill in an accessible form. The brief writes itself as they speak.</p>
+      <p>Patients talk to Steve, our AI nurse, or fill in an accessible form. The brief writes itself as they speak.</p>
       <ul><li>Voice or form, in many languages</li><li>Red flags caught during the call</li><li>Photos of rashes and wounds</li><li>A patient dashboard to follow up</li></ul>
       <a class="plat-link" href="#start">Try the check-in →</a>
     </article>
@@ -82,7 +90,7 @@
       <span class="plat-n">02 · AI-powered dashboards</span>
       <h3>Live workspaces for the whole practice team</h3>
       <p>A GP command centre, a practice operations board and full patient records, all updating in real time.</p>
-      <ul><li>Triage queue with urgency scores and sources</li><li>AI research brief for every request</li><li>Smart routing, timers and analytics</li><li>Book, prescribe, refer or reply by video</li></ul>
+      <ul><li>Triage queue with urgency scores and sources</li><li>AI research brief for every request</li><li>Smart routing, timers and analytics</li><li>Book, prescribe, refer or reply by voice message</li></ul>
       <a class="plat-link" href="#product">Tour the dashboards →</a>
     </article>
     <article class="plat rv" style="--d:2">
@@ -106,19 +114,19 @@
     </div>
     <div class="tour-body">
       <div class="tour-copy" id="tour-copy"></div>
-      <div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span id="tour-url">nurahealth.app/gp</span></div><div class="frame-img"><img id="tour-img" src="/img/site/gp-overview.jpg" alt="Nura Health GP command centre" /></div></div>
+      <div class="frame"><div class="frame-bar"><i></i><i></i><i></i><span id="tour-url">nurahealth.app/gp</span></div><div class="frame-img" id="tour-stage"><div class="cam" id="tour-cam"><img id="tour-img" src="/img/site/gp-overview.jpg" alt="Nura Health GP command centre" /></div><span class="cursor" id="tour-cursor" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2l15 9-6.5 1.6L9 19z" fill="#fff" stroke="#0b1430" stroke-width="1.6" stroke-linejoin="round"/></svg></span><div class="fx-toasts" id="tour-toasts" aria-hidden="true"></div><span class="rec" aria-hidden="true"><i></i>Live demo</span><div class="frame-prog" aria-hidden="true"><i id="tour-prog"></i></div></div></div>
     </div>
   </div>
 </section>
 
 <!-- ============================== LIVE TRANSCRIPT ============================== -->
 <section class="sec light" id="transcript">
-  <div class="sec-h center rv"><span class="kicker">Live intake</span><h2>Ava listens, so your GP <em>doesn't start from zero.</em></h2><p>While the patient talks, Nura Health writes the clinical brief: the presenting problem, history, red-flag checks and an urgency score, ready before anyone picks up the phone.</p></div>
+  <div class="sec-h center rv"><span class="kicker">Live intake</span><h2>Steve listens, so your GP <em>doesn't start from zero.</em></h2><p>While the patient talks, Nura Health writes the clinical brief: the presenting problem, history, red-flag checks and an urgency score, ready before anyone picks up the phone.</p></div>
   <div class="tx-wrap rv" style="--d:1">
     <div class="tx-card">
       <div class="tx-top"><span class="rec"><i></i>Live</span><span class="tx-title">Check-in · Sarah, 29</span><span class="grow"></span><span class="mono" id="tx-time">00:00</span></div>
       <div class="tx-body" id="tx-body"></div>
-      <div class="tx-foot"><span class="wavebars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="tx-who">Ava is listening…</span></div>
+      <div class="tx-foot"><span class="wavebars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="tx-who">Steve is listening…</span></div>
     </div>
     <div class="brief-card">
       <div class="brief-h"><span class="kicker sm">Clinical brief</span><span class="grow"></span><span class="chip-sm" id="br-state">Writing…</span></div>
@@ -149,7 +157,7 @@
 
 <!-- ============================== FORM -> CONVERSATION ============================== -->
 <section class="sec light">
-  <div class="sec-h center rv"><span class="kicker">From form to conversation</span><h2>Online forms ask patients to be clinicians. <em>Ava asks the right questions.</em></h2></div>
+  <div class="sec-h center rv"><span class="kicker">From form to conversation</span><h2>Online forms ask patients to be clinicians. <em>Steve asks the right questions.</em></h2></div>
   <div class="vs rv" style="--d:1">
     <div class="vs-col old"><h3>A typical online form</h3>
       <ul><li>Long, fixed questionnaires that miss the point</li><li>Patients guess which box they belong in</li><li>Reception reads every request and decides who sees it</li><li>The GP re-asks everything at the appointment</li><li>English only, typing only</li></ul></div>
@@ -163,10 +171,10 @@
 <section class="sec white" id="how">
   <div class="sec-h center rv"><span class="kicker">How it works</span><h2>Four steps, <em>one joined-up journey.</em></h2></div>
   <div class="steps">
-    <div class="step rv" style="--d:1"><span class="n">01</span><div class="si">🎙️</div><h3>Patient checks in</h3><p>From the practice website or a text link. They talk to Ava or fill in the form, and can add photos of a rash or a wound.</p></div>
-    <div class="step rv" style="--d:2"><span class="n">02</span><div class="si">🧭</div><h3>Nura Health triages</h3><p>The answers become a structured brief. Urgency is scored against NHS guidance and any red flag tells the patient where to go right now.</p></div>
-    <div class="step rv" style="--d:3"><span class="n">03</span><div class="si">🔀</div><h3>The practice routes</h3><p>Each request is suggested to the right team and clinician. Admins accept it in one click, transfer it, or let auto-route handle the queue.</p></div>
-    <div class="step rv" style="--d:4"><span class="n">04</span><div class="si">💬</div><h3>Clinician responds</h3><p>Book an appointment, send advice, prescribe or refer, or record a short video reply that the patient sees on their own dashboard.</p></div>
+    <div class="step rv" style="--d:1"><span class="n">01</span><h3>Patient checks in</h3><p>From the practice website or a text link. They talk to Steve or fill in the form, and can add photos of a rash or a wound.</p></div>
+    <div class="step rv" style="--d:2"><span class="n">02</span><h3>Nura Health triages</h3><p>The answers become a structured brief. Urgency is scored against NHS guidance and any red flag tells the patient where to go right now.</p></div>
+    <div class="step rv" style="--d:3"><span class="n">03</span><h3>The practice routes</h3><p>Each request is suggested to the right team and clinician. Admins accept it in one click, transfer it, or let auto-route handle the queue.</p></div>
+    <div class="step rv" style="--d:4"><span class="n">04</span><h3>Clinician responds</h3><p>Book an appointment, send advice, prescribe or refer, or send a short voice reply that the patient hears on their own dashboard.</p></div>
   </div>
 </section>
 
@@ -176,12 +184,12 @@
   <div class="secure-in">
     <div class="sec-h rv"><span class="kicker">Secure data interfaces</span><h2>Built on a foundation <em>you can trust with patient data.</em></h2><p>Every screen in Nura Health reads from one protected record. The patient app, the clinician dashboards and the practice tools only ever see what their role allows.</p></div>
     <div class="sec-grid">
-      <div class="sec-card rv"><b>🇬🇧 UK-hosted</b><p>Patient records live in a managed Postgres database in London, encrypted in transit and at rest.</p></div>
-      <div class="sec-card rv" style="--d:1"><b>🔐 Locked by default</b><p>Row-level security is on for every table. Public keys can read nothing; only the Nura Health server can reach patient data.</p></div>
-      <div class="sec-card rv" style="--d:2"><b>🖼️ Private media</b><p>Photos, videos and voice replies sit in private storage, never on a public link.</p></div>
-      <div class="sec-card rv"><b>👥 Role-based views</b><p>Patients see only their own requests. Staff notes, triage scores and routing stay inside the practice.</p></div>
-      <div class="sec-card rv" style="--d:1"><b>🧾 Full audit trail</b><p>Every assignment, transfer, booking and status change is timestamped and exportable.</p></div>
-      <div class="sec-card rv" style="--d:2"><b>📋 Standards roadmap</b><p>Designed around UK GDPR. DSPT, DTAC and DCB0129 clinical safety assurance come before any real patient data.</p></div>
+      <div class="sec-card rv"><b>UK-hosted</b><p>Patient records live in a managed Postgres database in London, encrypted in transit and at rest.</p></div>
+      <div class="sec-card rv" style="--d:1"><b>Locked by default</b><p>Row-level security is on for every table. Public keys can read nothing; only the Nura Health server can reach patient data.</p></div>
+      <div class="sec-card rv" style="--d:2"><b>Private media</b><p>Photos, videos and voice replies sit in private storage, never on a public link.</p></div>
+      <div class="sec-card rv"><b>Role-based views</b><p>Patients see only their own requests. Staff notes, triage scores and routing stay inside the practice.</p></div>
+      <div class="sec-card rv" style="--d:1"><b>Full audit trail</b><p>Every assignment, transfer, booking and status change is timestamped and exportable.</p></div>
+      <div class="sec-card rv" style="--d:2"><b>Standards roadmap</b><p>Designed around UK GDPR. DSPT, DTAC and DCB0129 clinical safety assurance come before any real patient data.</p></div>
     </div>
   </div>
 </section>
@@ -190,34 +198,34 @@
 <section class="sec white feats">
   <div class="sec-h center rv"><span class="kicker">Features</span><h2>Everything a busy practice needs, <em>in one platform.</em></h2></div>
   <div class="feat-group">
-    <h3 class="feat-h rv">🎙️ Patient check-in</h3>
+    <h3 class="feat-h rv">Patient check-in</h3>
     <div class="feat-grid">
-      <div class="feat rv"><div class="fi">🎙️</div><h3>Voice AI nurse</h3><p>Ava holds a natural conversation, asks follow-ups and checks for red flags. Powered by ElevenLabs.</p></div>
-      <div class="feat rv" style="--d:1"><div class="fi">📝</div><h3>Accessible form</h3><p>The same clinical questions, one at a time, with dictation if typing is hard.</p></div>
-      <div class="feat rv" style="--d:2"><div class="fi">🌍</div><h3>Many languages</h3><p>Patients check in in the language they're most comfortable with.</p></div>
-      <div class="feat rv" style="--d:3"><div class="fi">📸</div><h3>Photo uploads</h3><p>Rashes, wounds and swelling, attached to the request so the clinician sees them first.</p></div>
+      <div class="feat rv"><h3>Voice AI nurse</h3><p>Steve holds a natural conversation, asks follow-ups and checks for red flags. Powered by ElevenLabs.</p></div>
+      <div class="feat rv" style="--d:1"><h3>Accessible form</h3><p>The same clinical questions, one at a time, with dictation if typing is hard.</p></div>
+      <div class="feat rv" style="--d:2"><h3>Many languages</h3><p>Patients check in in the language they're most comfortable with.</p></div>
+      <div class="feat rv" style="--d:3"><h3>Photo uploads</h3><p>Rashes, wounds and swelling, attached to the request so the clinician sees them first.</p></div>
     </div>
   </div>
   <div class="feat-group">
-    <h3 class="feat-h rv">📊 AI-powered dashboards</h3>
+    <h3 class="feat-h rv">AI-powered dashboards</h3>
     <div class="feat-grid">
-      <div class="feat rv"><div class="fi">🧠</div><h3>Guideline-grounded triage</h3><p>Urgency and evidence pulled from NHS and NICE sources, with the reasoning visible to clinicians.</p></div>
-      <div class="feat rv" style="--d:1"><div class="fi">📑</div><h3>AI research brief</h3><p>Likely causes, red flags, questions to ask and a suggested plan for every request, with sources.</p></div>
-      <div class="feat rv" style="--d:2"><div class="fi">🔀</div><h3>Smart routing</h3><p>Suggests the right team and the least-busy clinician. Accept, transfer or auto-route in bulk.</p></div>
-      <div class="feat rv" style="--d:3"><div class="fi">⏱️</div><h3>Response timers</h3><p>Every team has a response target. See what's at risk before it breaches.</p></div>
-      <div class="feat rv"><div class="fi">📅</div><h3>Appointments & rota</h3><p>A clinician-by-clinician day view: check in, reschedule, cancel or mark DNA.</p></div>
-      <div class="feat rv" style="--d:1"><div class="fi">🩺</div><h3>Clinical tools</h3><p>NEWS2 vitals, prescribing with allergy checks, referrals and fit notes from one record.</p></div>
-      <div class="feat rv" style="--d:2"><div class="fi">🎬</div><h3>Video replies</h3><p>Clinicians send a short video message, in their own face and voice. Powered by VEED.</p></div>
-      <div class="feat rv" style="--d:3"><div class="fi">📊</div><h3>Practice analytics</h3><p>Demand by hour, urgency mix, routing and utilisation, so you staff the busy times.</p></div>
+      <div class="feat rv"><h3>Guideline-grounded triage</h3><p>Urgency and evidence pulled from NHS and NICE sources, with the reasoning visible to clinicians.</p></div>
+      <div class="feat rv" style="--d:1"><h3>AI research brief</h3><p>Likely causes, red flags, questions to ask and a suggested plan for every request, with sources.</p></div>
+      <div class="feat rv" style="--d:2"><h3>Smart routing</h3><p>Suggests the right team and the least-busy clinician. Accept, transfer or auto-route in bulk.</p></div>
+      <div class="feat rv" style="--d:3"><h3>Response timers</h3><p>Every team has a response target. See what's at risk before it breaches.</p></div>
+      <div class="feat rv"><h3>Appointments & rota</h3><p>A clinician-by-clinician day view: check in, reschedule, cancel or mark DNA.</p></div>
+      <div class="feat rv" style="--d:1"><h3>Clinical tools</h3><p>NEWS2 vitals, prescribing with allergy checks, referrals and fit notes from one record.</p></div>
+      <div class="feat rv" style="--d:2"><h3>Voice replies</h3><p>Clinicians send a short voice message to the patient, spoken in their own cloned voice. Powered by ElevenLabs.</p></div>
+      <div class="feat rv" style="--d:3"><h3>Practice analytics</h3><p>Demand by hour, urgency mix, routing and utilisation, so you staff the busy times.</p></div>
     </div>
   </div>
   <div class="feat-group">
-    <h3 class="feat-h rv">🔒 Secure data</h3>
+    <h3 class="feat-h rv">Secure data</h3>
     <div class="feat-grid">
-      <div class="feat rv"><div class="fi">🗄️</div><h3>One patient record</h3><p>Every check-in, photo, triage, appointment and message on a single profile.</p></div>
-      <div class="feat rv" style="--d:1"><div class="fi">🇬🇧</div><h3>UK data residency</h3><p>Hosted in London, encrypted in transit and at rest.</p></div>
-      <div class="feat rv" style="--d:2"><div class="fi">🔐</div><h3>Access controls</h3><p>Database-level security, role-based views and server-only access to patient data.</p></div>
-      <div class="feat rv" style="--d:3"><div class="fi">🛡️</div><h3>Full audit trail</h3><p>Every assignment, transfer and status change is logged and exportable.</p></div>
+      <div class="feat rv"><h3>One patient record</h3><p>Every check-in, photo, triage, appointment and message on a single profile.</p></div>
+      <div class="feat rv" style="--d:1"><h3>UK data residency</h3><p>Hosted in London, encrypted in transit and at rest.</p></div>
+      <div class="feat rv" style="--d:2"><h3>Access controls</h3><p>Database-level security, role-based views and server-only access to patient data.</p></div>
+      <div class="feat rv" style="--d:3"><h3>Full audit trail</h3><p>Every assignment, transfer and status change is logged and exportable.</p></div>
     </div>
   </div>
 </section>
@@ -252,7 +260,7 @@
     <div class="roadmap rv">
       <h3>Roadmap</h3>
       <ol class="road">
-        <li class="done"><span>Now</span><b>Working prototype</b><p>Voice and form check-in, triage, routing, GP and admin dashboards, video replies.</p></li>
+        <li class="done"><span>Now</span><b>Working prototype</b><p>Voice and form check-in, triage, routing, GP and admin dashboards, voice replies.</p></li>
         <li><span>Next</span><b>Clinical safety</b><p>DCB0129 clinical safety case and hazard log, with a named clinical safety officer.</p></li>
         <li><span>Then</span><b>Data protection</b><p>DSPT, DPIA and UK-hosted infrastructure, with NHS login for patients.</p></li>
         <li><span>Later</span><b>Assurance & integration</b><p>DTAC assessment, UKCA medical device route, and integration with GP clinical systems.</p></li>
@@ -265,10 +273,10 @@
 <section class="sec white" id="safety">
   <div class="sec-h center rv"><span class="kicker">Safety & trust</span><h2>Designed to be safe <em>first, clever second.</em></h2></div>
   <div class="safe-grid">
-    <div class="safe rv"><h3>🚨 Red flags first</h3><p>Emergency symptoms such as chest pain or stroke signs stop the check-in and tell the patient to call 999 or go to A&amp;E.</p></div>
-    <div class="safe rv" style="--d:1"><h3>👩‍⚕️ Clinician in the loop</h3><p>Nura Health suggests, people decide. Every urgency and route can be changed by the practice, and every change is logged.</p></div>
-    <div class="safe rv" style="--d:2"><h3>📚 Shows its reasoning</h3><p>Triage comes with the evidence and guidance behind it, so clinicians can check the reasoning rather than trust a black box.</p></div>
-    <div class="safe rv" style="--d:3"><h3>🔒 Privacy by design</h3><p>Patients see only their own requests. Staff-only notes and triage scores stay inside the practice.</p></div>
+    <div class="safe rv"><h3>Red flags first</h3><p>Emergency symptoms such as chest pain or stroke signs stop the check-in and tell the patient to call 999 or go to A&amp;E.</p></div>
+    <div class="safe rv" style="--d:1"><h3>Clinician in the loop</h3><p>Nura Health suggests, people decide. Every urgency and route can be changed by the practice, and every change is logged.</p></div>
+    <div class="safe rv" style="--d:2"><h3>Shows its reasoning</h3><p>Triage comes with the evidence and guidance behind it, so clinicians can check the reasoning rather than trust a black box.</p></div>
+    <div class="safe rv" style="--d:3"><h3>Privacy by design</h3><p>Patients see only their own requests. Staff-only notes and triage scores stay inside the practice.</p></div>
   </div>
 </section>
 
@@ -277,7 +285,7 @@
   <div class="sec-h center rv"><span class="kicker">FAQ</span><h2>Questions, <em>answered.</em></h2></div>
   <div class="faq rv" style="--d:1">
     <details open><summary>Is Nura Health just an online triage form?</summary><p>No. The AI check-in is the front door, but Nura Health is a complete platform: interactive dashboards for GPs, clinicians and practice staff, appointments and routing, clinical tools, analytics and a secure patient record, all working from the same data.</p></details>
-    <details><summary>Is Ava a real nurse?</summary><p>No. Ava is an AI voice assistant. She collects your symptoms and history and checks for warning signs, then a clinician at your practice reviews your request and decides what happens next.</p></details>
+    <details><summary>Is Steve a real nurse?</summary><p>No. Steve is an AI voice assistant. He collects your symptoms and history and checks for warning signs, then a clinician at your practice reviews your request and decides what happens next.</p></details>
     <details><summary>What if it's an emergency?</summary><p>If you describe symptoms that could be an emergency, Nura Health tells you straight away to call 999 or go to A&amp;E. Don't use Nura Health for emergencies. If you think your life is at risk, call 999 now.</p></details>
     <details><summary>I don't like talking to computers. Can I type?</summary><p>Yes. Choose "Fill in the form" and answer the same questions one at a time by typing. You can switch to dictation if it's easier.</p></details>
     <details><summary>How long does a check-in take?</summary><p>Usually about two minutes, depending on how much you want to tell us.</p></details>
@@ -294,13 +302,13 @@
 
 <footer class="foot">
   <div class="foot-in">
-    <div><a class="brand" href="/"><span class="mark"></span>Nura Health <em class="ai-tag">AI</em></a><p>AI triage that starts your GP appointment before you arrive.</p></div>
+    <div><a class="brand" href="/"><span class="mark"></span>Nura Health</a><p>AI triage that starts your GP appointment before you arrive.</p><p class="foot-loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Woking, Surrey, United Kingdom</p></div>
     <div><b>Patients</b><a href="#start">Start check-in</a><a href="/me">My dashboard</a><a href="#faq">FAQ</a></div>
-    <div><b>Practices</b><a href="#" data-login="gp">GP log in</a><a href="#" data-login="admin">Admin log in</a><a href="#product">Product</a></div>
+    <div><b>Practices</b><a href="#" data-login="gp">GP dashboard demo</a><a href="#" data-login="admin">Admin dashboard demo</a><a href="#product">Product</a></div>
     <div><b>Company</b><a href="#about">About</a><a href="/about">Our story in depth</a><a href="#safety">Safety</a></div>
-    <div id="contact"><b>Contact</b><a href="tel:+447498840388">📞 +44 7498 840388</a><span style="font-size:13px">Practices interested in a pilot, or anyone with a question, give us a call.</span></div>
+    <div id="contact"><b>Contact</b><a href="tel:+447498840388">+44 7498 840388</a><span style="font-size:13px">Practices interested in a pilot, or anyone with a question, give us a call.</span></div>
   </div>
-  <div class="foot-legal">Prototype. Not a medical device. Do not enter real patient data. In an emergency call 999. © 2026 Nura Health</div>
+  <div class="foot-legal"><span>Prototype. Not a medical device. Do not enter real patient data. In an emergency call 999. © 2026 Nura Health</span><a class="powered" href="https://sheerwaterconsulting.co.uk" target="_blank" rel="noopener" aria-label="Powered by Sheerwater Studios (opens in a new tab)">Powered by <img src="/img/sheerwater-studios-mark.png" width="22" height="22" alt="" /><b>Sheerwater Studios</b></a></div>
 </footer>
 
 <!-- ============================== DEMO BOX ============================== -->
@@ -315,15 +323,15 @@
 
 <!-- ============================== LOGIN MODAL ============================== -->
 <div class="login-bg hidden" id="login">
-  <div class="login" role="dialog" aria-modal="true" aria-label="Staff log in">
+  <div class="login" role="dialog" aria-modal="true" aria-label="Dashboard demo login">
     <button class="x" data-close aria-label="Close">×</button>
-    <h2>Practice log in</h2><p class="sub">For GPs, clinicians and practice staff.</p>
-    <div class="ltabs" id="ltabs" data-tab="gp"><span class="slider"></span><button type="button" id="lt-gp">🩺 GP / clinician</button><button type="button" id="lt-admin">🗂️ Admin</button></div>
+    <h2>Dashboard demo</h2><p class="sub">Explore a mock of the GP and admin dashboards. This is not the live platform.</p>
+    <div class="ltabs" id="ltabs" data-tab="gp"><span class="slider"></span><button type="button" id="lt-gp">GP / clinician</button><button type="button" id="lt-admin">Admin</button></div>
     <form id="gp-pane" class="lpane" autocomplete="on">
       <label>Your name<input id="g-name" name="name" required placeholder="Dr Amara Khan" autocomplete="name" /></label>
       <label>Role and practice<input id="g-title" name="title" placeholder="GP · Nura Health Clinic" /></label>
       <label>Practice code<input id="g-code" name="code" placeholder="Any code works in this prototype" autocomplete="off" /></label>
-      <div class="perm"><b>Full clinical access:</b> every patient, triage, research brief and record. Reply by video, book appointments and transfer requests.</div>
+      <div class="perm"><b>Full clinical access:</b> every patient, triage, research brief and record. Send voice replies, book appointments and transfer requests.</div>
       <button class="btn dark-btn" type="submit">Open the GP command centre →</button>
     </form>
     <form id="admin-pane" class="lpane hidden" autocomplete="on">
@@ -332,7 +340,7 @@
       <div class="perm"><b>Operations access:</b> every request, appointment, staff rota and audit trail. Route requests to the right team and manage appointments.</div>
       <button class="btn dark-btn" type="submit">Open practice operations →</button>
     </form>
-    <p class="note">Prototype sign-in: there are no real accounts yet, so use fictional patient data only.</p>
+    <p class="note">Demo only: this is a mock dashboard, not a real login. No real accounts or patient data. Use fictional details only.</p>
   </div>
 </div>
 

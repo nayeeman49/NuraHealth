@@ -28,7 +28,7 @@ create table public.patients (
   updated_at    timestamptz not null default now()
 );
 
--- Cases: one row per check-in with Ava (id = "FL-1234")
+-- Cases: one row per check-in with Steve (id = "FL-1234")
 create table public.cases (
   id                    text primary key,
   patient_id            text references public.patients(id) on update cascade on delete set null,

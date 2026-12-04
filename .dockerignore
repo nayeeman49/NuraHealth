@@ -1,0 +1,8 @@
+.git
+.env
+data
+node_modules
+_to_delete
+design-backup
+docs
+*.cmd

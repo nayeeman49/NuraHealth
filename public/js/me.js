@@ -23,7 +23,7 @@ function refresh() { clearTimeout(rt); rt = setTimeout(async () => { try { M = a
 
 function showFind(notFound = false) {
   $('#app').innerHTML = `<div class="card find fade-up"><h2 style="margin:0 0 4px">Find my requests</h2>
-    <p class="muted" style="margin:0 0 16px;font-size:14px">${notFound ? "We couldn't find a request under those details yet. " : ''}Enter the name and age you used when you spoke to Ava.</p>
+    <p class="muted" style="margin:0 0 16px;font-size:14px">${notFound ? "We couldn't find a request under those details yet. " : ''}Enter the name and age you used when you spoke to Steve.</p>
     <form id="find"><input name="name" placeholder="Full name" required value="${esc(saved?.name || '')}" /><input name="age" type="number" placeholder="Age" required value="${esc(saved?.age || '')}" />
     <button class="btn btn-primary" style="width:100%">Open my dashboard →</button></form>
     <a class="btn btn-ghost" href="/" style="width:100%;margin-top:8px">Start a new request instead</a></div>`;
@@ -72,7 +72,7 @@ function render() {
     </section>`;
   }
   $('#app').innerHTML = `
-    <div class="hello fade-up"><div><h1>Hi ${esc(firstName(M.name))} 👋</h1><p>${M.visits} request${M.visits > 1 ? 's' : ''} since ${new Date(M.firstSeen).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</p></div><div class="spacer"></div>
+    <div class="hello fade-up"><div><h1>Hi <em>${esc(firstName(M.name))}</em></h1><p>${M.visits} request${M.visits > 1 ? 's' : ''} since ${new Date(M.firstSeen).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</p></div><div class="spacer"></div>
       <a class="btn btn-accent" href="/patient?mode=self&go=1">＋ New request</a></div>
     <div class="grid">
       <div class="col">
@@ -93,7 +93,7 @@ function render() {
           <div class="hgroup"><small>⚠️ Allergies</small>${real(M.health.allergies).map((x) => `<span class="hchip warn">${esc(x.v)}</span>`).join('') || '<span class="dim" style="font-size:13px">None recorded</span>'}</div>
           <div class="hgroup"><small>🩺 Conditions</small>${real(M.health.conditions).map((x) => `<span class="hchip">${esc(x.v)}</span>`).join('') || '<span class="dim" style="font-size:13px">None recorded</span>'}</div>
           <div class="hgroup" style="margin:0"><small>💊 Medications</small>${real(M.health.medications).map((x) => `<span class="hchip">${esc(x.v)}</span>`).join('') || '<span class="dim" style="font-size:13px">None recorded</span>'}</div>
-          <div class="dim" style="font-size:12px;margin-top:10px">From what you told Ava. Something wrong? Mention it in your next request.</div>
+          <div class="dim" style="font-size:12px;margin-top:10px">From what you told Steve. Something wrong? Mention it in your next request.</div>
         </section>
         <section class="card fade-up" style="--d:3"><div class="card-title">How we contact you</div>
           <div class="contact-row">📞 <input id="c-phone" value="${esc(M.contact.phone)}" placeholder="Phone number" /></div>

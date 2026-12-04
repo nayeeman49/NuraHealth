@@ -6,7 +6,7 @@
 <title>Nura Health · Before your appointment</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%230f9b8e'/><circle cx='50' cy='50' r='18' fill='white'/></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/css/app.css" />
 <style>
   /* ---------- check-in ---------- */
@@ -226,7 +226,7 @@
   @keyframes ring { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
   .g-step { font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); display: flex; align-items: center; gap: 8px; }
   .guide[data-phase="listening"] .g-step::after { content: '● Listening'; color: #b8b6ff; letter-spacing: .04em; animation: pulse 1.2s infinite; }
-  .guide[data-phase="speaking"] .g-step::after { content: '● Ava is speaking'; color: #7ef0dc; letter-spacing: .04em; }
+  .guide[data-phase="speaking"] .g-step::after { content: '● Steve is speaking'; color: #7ef0dc; letter-spacing: .04em; }
   .guide[data-phase="thinking"] .g-step::after { content: '● Got it'; color: #7ef0dc; letter-spacing: .04em; }
   .g-q { font-size: 18px; font-weight: 700; line-height: 1.35; margin-top: 4px; letter-spacing: -0.01em; }
   .g-heard { font-size: 14px; color: #c9c8ff; margin-top: 6px; min-height: 0; font-style: italic; }
@@ -283,7 +283,64 @@
   .upl-thumbs .thumb { width: 72px; height: 72px; }
   .ok-tick { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--self_care, #1a9e5c); color: #fff; font-size: 11px; display: grid; place-items: center; font-weight: 800; }
   @media (max-width: 600px) { .upl-row { flex-direction: column; } }
+
+  /* ===== Steve: dark glass stage, aurora orb, refined palette ===== */
+  .consult { --ink: #0a1322; --teal: #5ee6cf; --indigo: #8b8cff; --amber: #ffb36b; }
+  .consult .stage { position: relative; color: #e8eefc; border: 0; border-radius: 30px; padding: 26px 30px 22px;
+    background: radial-gradient(640px 420px at 50% 24%, rgba(45,212,191,.17), transparent 64%),
+      radial-gradient(520px 380px at 92% 6%, rgba(124,131,255,.24), transparent 60%),
+      radial-gradient(460px 340px at 4% 98%, rgba(255,170,100,.09), transparent 62%),
+      linear-gradient(165deg, #0a1322 0%, #0d1830 55%, #121c42 100%);
+    box-shadow: 0 34px 80px -34px rgba(10,19,34,.8), inset 0 1px 0 rgba(255,255,255,.07); }
+  .consult .stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.2px); background-size: 22px 22px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 72%); mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 72%); }
+  .consult .stage > * { position: relative; z-index: 1; }
+  .stage-prog { position: absolute !important; z-index: 2 !important; left: 30px; right: 30px; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: rgba(255,255,255,.07); overflow: hidden; }
+  .stage-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--teal), var(--indigo)); box-shadow: 0 0 14px rgba(94,230,207,.7); transition: width .8s var(--ease); }
+  .consult .status { background: rgba(255,255,255,.07); color: #b4bfdc; border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); letter-spacing: .01em; }
+  .consult .status i { background: #6b7794; }
+  .consult .status.speaking { background: rgba(94,230,207,.12); color: #8ff3e0; border-color: rgba(94,230,207,.3); } .consult .status.speaking i { background: var(--teal); box-shadow: 0 0 10px var(--teal); }
+  .consult .status.listening { background: rgba(139,140,255,.14); color: #c3c4ff; border-color: rgba(139,140,255,.35); } .consult .status.listening i { background: var(--indigo); box-shadow: 0 0 10px var(--indigo); }
+  .consult .status.connecting { color: #ffd2a3; border-color: rgba(255,179,107,.3); } .consult .status.connecting i { background: var(--amber); }
+  .consult .timer { color: rgba(255,255,255,.4); letter-spacing: .06em; }
+  .consult .stage .pill.live { background: rgba(239,68,68,.14); color: #ffb4b4; border: 1px solid rgba(239,68,68,.3); }
+  .consult .orb-wrap { width: min(310px, 60%); margin-top: 4px; }
+  .consult .ava-face { width: 42%; border: 1px solid rgba(255,255,255,.22); box-shadow: 0 0 0 7px rgba(255,255,255,.05), 0 22px 50px -12px rgba(0,0,0,.7), 0 0 60px -6px rgba(94,230,207,.35); background: #0d1830; }
+  .consult .ava-face .mono { width: 100%; height: 100%; display: grid; place-items: center; background: radial-gradient(circle at 30% 24%, #7ff3df, #2bb7a6 38%, #5d63e8 100%); }
+  .consult .ava-face .mono span { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: clamp(54px, 6.4vw, 92px); line-height: 1; color: #fff; text-shadow: 0 6px 26px rgba(10,19,34,.35); margin-top: -4%; }
+  .consult .who b { font-size: 24px; letter-spacing: -.02em; color: #fff; }
+  .consult .who > span { color: #8f9bbb; font-size: 13px; letter-spacing: .02em; }
+  .consult .captions { padding-top: 22px; }
+  .consult .cap-ava { font-size: clamp(21px, 2.1vw, 29px); font-weight: 600; letter-spacing: -.025em; line-height: 1.32; color: #fff; max-width: 640px; }
+  .consult .cap-ava::before { content: 'Steve'; display: block; margin-bottom: 9px; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--teal); }
+  .consult .cap-you { color: #c3c4ff; font-size: 16px; }
+  .consult .cap-you:not(:empty)::before { color: var(--indigo); }
+  .consult .ctl { color: rgba(255,255,255,.6); }
+  .consult .ctl span.c { width: 58px; height: 58px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #fff; box-shadow: none; backdrop-filter: blur(10px); }
+  .consult .ctl:hover span.c { background: rgba(255,255,255,.14); box-shadow: 0 10px 26px -10px rgba(94,230,207,.5); }
+  .consult .ctl.on span.c { background: #fff; color: var(--ink); }
+  .consult .ctl.end span.c { background: linear-gradient(135deg, #f0576a, #d62f48); border-color: transparent; box-shadow: 0 12px 28px -10px rgba(240,87,106,.75); }
+  .consult .stage .tx-toggle { color: rgba(255,255,255,.6); background: transparent; border: 0; } .consult .stage .tx-toggle:hover { color: #fff; background: rgba(255,255,255,.07); }
+  .consult .transcript { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+  .consult .msg.agent { background: rgba(255,255,255,.08); color: #e8eefc; }
+  .consult .msg.user { background: rgba(139,140,255,.22); color: #eef; }
+  .consult .msg small { color: rgba(255,255,255,.5); } .consult .msg.tool { color: rgba(255,255,255,.4); }
+  .consult .stage:has(#transcript:not(.hidden)) .orb-wrap { width: min(190px, 34%); }
+  .consult .stage:has(#transcript:not(.hidden)) .captions { flex: none; min-height: 0; padding-top: 12px; gap: 8px; }
+  .consult .stage:has(#transcript:not(.hidden)) .cap-ava { font-size: 19px; }
+  .consult .stage:has(#transcript:not(.hidden)) .transcript { flex: 1; min-height: 90px; max-height: none; }
+  /* notes panel */
+  .consult .notes { border-radius: 30px; border: 1px solid rgba(124,131,255,.14); background: linear-gradient(180deg, #fff 0%, #f6f8ff 100%); box-shadow: 0 28px 70px -40px rgba(20,30,80,.4); }
+  .consult .ring .fg { stroke: url(#ringGrad); } .consult .ring .bg { stroke: #e9edf8; }
+  .consult .topic.done { color: #0b6b62; background: linear-gradient(120deg, #d8f8f1, #e5e7ff); }
+  .consult .note small { color: #7b86a6; }
+  /* question-by-question guide */
+  .guide { background: radial-gradient(420px 220px at 0% 0%, rgba(94,230,207,.32), transparent 62%), radial-gradient(360px 200px at 100% 100%, rgba(139,140,255,.25), transparent 60%), linear-gradient(120deg, #0a1322, #151e5c) !important; box-shadow: 0 22px 46px -22px rgba(15,24,74,.85) !important; }
+  .g-orb span { background: radial-gradient(circle at 30% 24%, #7ff3df, #2bb7a6 40%, #5d63e8) !important; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400 !important; font-size: 26px; }
+  .guide.ready .g-main-btn { background: linear-gradient(120deg, #5ee6cf, #a5a6ff) !important; color: #0a1322 !important; }
 </style>
+<link rel="stylesheet" href="/css/patient-nura.css" />
 </head>
 <body>
 <header class="topbar">
@@ -291,6 +348,7 @@
   <span id="demo-pill" class="pill warn hidden"><span class="dot"></span>Demo mode</span>
   <div class="spacer"></div>
   <span id="case-pill" class="pill hidden"></span>
+  <a class="home-btn" href="/" title="Back to the Nura Health homepage">← Home</a>
 </header>
 
 <!-- 1. Check-in -->
@@ -299,17 +357,17 @@
     <div class="beam"></div>
     <span class="eyebrow fade-up"><i></i>Before your GP appointment</span>
     <h1 class="fade-up" style="--d:1">Your appointment starts <em>before you arrive.</em></h1>
-    <p class="lead fade-up" style="--d:2">Talk Ava through what's going on, in your own words. She briefs your doctor, so your time together is spent on you, not on forms.</p>
+    <p class="lead fade-up" style="--d:2">Talk Steve through what's going on, in your own words. He briefs your doctor, so your time together is spent on you, not on forms.</p>
     <div class="steps3">
       <div class="step3 fade-up" style="--d:3"><div class="ic">🎙️</div><b>Talk it through</b><span>A relaxed 2-minute chat. No forms.</span></div>
-      <div class="step3 fade-up" style="--d:4"><div class="ic">📷</div><b>Show, don't describe</b><span>Ava can ask for a quick photo.</span></div>
-      <div class="step3 fade-up" style="--d:5"><div class="ic">🎬</div><b>Walk in understood</b><span>Your doctor reads it first, and may send a video.</span></div>
+      <div class="step3 fade-up" style="--d:4"><div class="ic">📷</div><b>Show, don't describe</b><span>Steve can ask for a quick photo.</span></div>
+      <div class="step3 fade-up" style="--d:5"><div class="ic">🎬</div><b>Walk in understood</b><span>Your doctor reads it first, and may send a voice message.</span></div>
     </div>
-    <div class="powered fade-up" style="--d:6"><span>Voice by <b>ElevenLabs</b></span><span>Guidance by <b>Parallel</b></span><span>Video by <b>VEED</b></span></div>
+    <div class="powered fade-up" style="--d:6"><span>Voice by <b>ElevenLabs</b></span><span>Guidance by <b>Parallel</b></span></div>
   </section>
   <section class="card checkin-card fade-up" style="--d:2">
     <h2>Check in for your appointment</h2>
-    <div class="muted" style="font-size:14px">Ten seconds, then you'll chat with Ava.</div>
+    <div class="muted" style="font-size:14px">Ten seconds, then you'll chat with Steve.</div>
     <form id="checkin-form" autocomplete="on">
       <div><label class="field" for="f-name">Your name</label><input id="f-name" name="name" required placeholder="Sarah Ahmed" /></div>
       <div class="row">
@@ -321,7 +379,7 @@
         <div><label class="field" for="f-lang">Language</label><select id="f-lang" name="language"></select></div>
         <div><label class="field" for="f-loc">Area or postcode</label><input id="f-loc" name="location" placeholder="Shoreditch, London" /></div>
       </div>
-      <button class="btn btn-accent btn-lg" type="submit" id="start-btn">Start talking to Ava →</button>
+      <button class="btn btn-accent btn-lg" type="submit" id="start-btn">Start talking to Steve →</button>
       <div class="consent">Uses your microphone, and your camera only if you agree. In an emergency, call 999.<br />Hackathon prototype, not a medical device.</div>
     </form>
   </section>
@@ -336,21 +394,24 @@
       <span class="pill live hidden" id="live-pill"><span class="dot"></span>Live</span>
       <span class="timer" id="timer">00:00</span>
     </div>
+    <div class="stage-prog"><i id="stage-prog"></i></div>
     <div class="orb-wrap">
       <canvas id="orb" width="640" height="640"></canvas>
       <div class="ava-face" id="ava-face"></div>
     </div>
-    <div class="who"><b>Ava</b><span>AI nurse · <span id="ava-lang">English</span></span></div>
+    <div class="who"><b>Steve</b><span>AI nurse · <span id="ava-lang">English</span> · British voice</span></div>
     <div class="captions">
-      <div class="cap-ava" id="cap-ava">Ava will start in a moment…</div>
+      <div class="cap-ava" id="cap-ava">Steve will start in a moment…</div>
       <div class="cap-you" id="cap-you"></div>
     </div>
     <div class="controls">
       <button class="ctl" id="mute-btn"><span class="c">🎙️</span><span class="l">Mute</span></button>
       <button class="ctl" id="photo-btn"><span class="c">📷</span>Photo</button>
+      <button class="ctl" id="form-btn" title="Switch to the written form"><span class="c">⌨️</span><span class="l">Form</span></button>
       <button class="ctl hidden" id="skip-btn" title="Demo: skip line (→)"><span class="c">⏭</span>Skip</button>
       <button class="ctl end" id="end-btn"><span class="c">✕</span>End</button>
     </div>
+    <button type="button" class="switch-form" id="switch-form"><span>⌨️</span> Prefer not to talk? Switch to the written form</button>
     <button class="btn btn-ghost btn-sm tx-toggle" id="tx-toggle">Show full conversation</button>
     <div id="transcript" class="transcript hidden"></div>
   </section>
@@ -360,14 +421,14 @@
     <div class="self-head">
       <div>
         <h2>Tell your doctor what's going on</h2>
-        <p>Ava will ask each question out loud. Just answer, or type into any box if you'd rather. Your doctor sees these notes before your appointment.</p>
+        <p>Steve will ask each question out loud. Just answer, or type into any box if you'd rather. Your doctor sees these notes before your appointment.</p>
       </div>
       <span class="self-progress" id="self-progress">0 / 0</span>
     </div>
     <div class="guide hidden" id="guide" data-phase="idle">
-      <div class="g-orb"><i></i><i></i><span id="g-face">A</span></div>
+      <div class="g-orb"><i></i><i></i><span id="g-face">S</span></div>
       <div class="g-main">
-        <div class="g-step" id="g-step">Ava will ask you each question</div>
+        <div class="g-step" id="g-step">Steve will ask you each question</div>
         <div class="g-q" id="g-q">Press start and answer out loud. Say “skip” if you don’t know.</div>
         <div class="g-heard" id="g-heard"></div>
       </div>
@@ -393,8 +454,8 @@
 
   <aside class="card notes">
     <div class="notes-head">
-      <svg class="ring" viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="20"/><circle class="fg" id="ring-fg" cx="25" cy="25" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg>
-      <div><b id="notes-title">Notes for your doctor</b><span id="file-sub">Ava writes these as you talk</span></div>
+      <svg class="ring" viewBox="0 0 50 50"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f0d2"/><stop offset="1" stop-color="#1d6b57"/></linearGradient></defs><circle class="bg" cx="25" cy="25" r="20"/><circle class="fg" id="ring-fg" cx="25" cy="25" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"/></svg>
+      <div><b id="notes-title">Notes for your doctor</b><span id="file-sub">Steve writes these as you talk</span></div>
     </div>
     <div class="topics" id="topics"></div>
     <div id="notes" class="note-list scroll"></div>

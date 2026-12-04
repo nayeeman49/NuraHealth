@@ -34,7 +34,7 @@ async function init() {
 // ============================================================ top bar
 function renderSys() {
   const c = D.config;
-  const all = c.voiceAgent && c.parallel && c.veed;
+  const all = c.voiceAgent && c.parallel;
   $('#sys').className = `pill sys ${all ? 'ok' : 'warn'}`;
   $('#sys').innerHTML = `<span class="dot"></span>${all ? 'All systems live' : 'Demo mode'}`;
 }
@@ -69,17 +69,17 @@ function renderList() {
   const all = sorted();
   const list = all.filter((c) => D.filter === 'all' || (D.filter === 'mine' ? isMine(c) && isOpen(c) : D.filter === 'open' ? isOpen(c) : !isOpen(c)));
   const waiting = all.filter(isOpen).length, live = all.filter(isLive).length;
-  $('#q-sub').textContent = `${waiting} waiting${live ? ` · ${live} talking to Ava now` : ''}`;
+  $('#q-sub').textContent = `${waiting} waiting${live ? ` · ${live} talking to Steve now` : ''}`;
   const html = list.map((c) => {
     const u = c.emergencyFlag ? 'emergency' : c.triage?.urgency;
-    const state = isLive(c) ? '<span class="live" title="Talking to Ava"></span>'
+    const state = isLive(c) ? '<span class="live" title="Talking to Steve"></span>'
       : c.status === 'replied' ? '<span class="tick" title="Replied">✓</span>'
       : c.triage?.status === 'pending' ? '<span class="spinner"></span>'
       : u ? `<span class="dot-u urg-${u}" title="${URGENCY[u].label}"></span>` : '';
     return `<button class="q-item ${D.selected === c.id ? 'on' : ''} ${D.fresh.has(c.id) ? 'fresh' : ''}" data-id="${c.id}">
       <span class="q-time">${esc(apptTime(c))}</span>
       <span style="min-width:0"><div class="q-name">${esc(c.patient.name)}<span>${esc(c.patient.age)}${c.patient.sex ? ' ' + esc(c.patient.sex[0].toUpperCase()) : ''}</span></div>
-      <div class="q-cc">${esc(c.intake?.chief_complaint || (isLive(c) ? 'Talking to Ava…' : isStale(c) ? 'Call ended early' : '—'))}</div>${c.assignment ? `<div class="q-asg">${TEAMS_CACHE.teams[c.assignment.team]?.icon || '→'} ${isMine(c) ? 'You' : esc(c.assignment.staffName || c.assignment.teamLabel)}</div>` : ''}</span>
+      <div class="q-cc">${esc(c.intake?.chief_complaint || (isLive(c) ? 'Talking to Steve…' : isStale(c) ? 'Call ended early' : '—'))}</div>${c.assignment ? `<div class="q-asg">${TEAMS_CACHE.teams[c.assignment.team]?.icon || '→'} ${isMine(c) ? 'You' : esc(c.assignment.staffName || c.assignment.teamLabel)}</div>` : ''}</span>
       <span class="q-state">${state}</span></button>`;
   }).join('') || `<div class="empty">${D.filter === 'open' ? 'All caught up ✨' : 'Nothing here yet.'}</div>`;
   if (patch($('#q-list'), html)) $$('#q-list .q-item').forEach((b) => (b.onclick = () => select(b.dataset.id)));
@@ -97,7 +97,7 @@ function onCase(c) {
 function onNotify(n) {
   const emergency = n.kind === 'emergency';
   const icon = { intake_started: '🎙️', new_case: '📋', media: '📷', emergency: '🚨', reply_ready: '🎬' }[n.kind] || '•';
-  if (n.kind === 'reply_ready') { chime('success'); toast({ title: 'Video message delivered', body: n.body, icon }); return; }
+  if (n.kind === 'reply_ready') { chime('success'); toast({ title: 'Voice message delivered', body: n.body, icon }); return; }
   chime(emergency ? 'alert' : 'soft');
   toast({ title: n.title, body: n.body, kind: emergency ? 'emergency' : '', icon, onClick: () => select(n.caseId), ms: emergency ? 12000 : 6000 });
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(n.title, { body: n.body });
@@ -122,7 +122,7 @@ function composeSummary(i) {
     i.character, i.severity !== undefined && `severity ${i.severity}/10`, i.associated_symptoms && `associated: ${i.associated_symptoms}`,
     i.aggravating_relieving, i.red_flags && `red flags: ${i.red_flags}`,
   ].filter(Boolean);
-  return parts.length ? parts.join('; ') + '. (Auto-summary: submitted before Ava finished.)' : '';
+  return parts.length ? parts.join('; ') + '. (Auto-summary: submitted before Steve finished.)' : '';
 }
 async function forceSubmit(id) {
   const c = D.cases.find((x) => x.id === id); if (!c) return;
@@ -148,12 +148,12 @@ function renderDetail(fresh = false) {
     <div><h1 class="name-link" data-profile="${esc(pidOf(c))}" title="Open patient profile">${esc(p.name)}</h1><div class="meta"><a href="#" data-profile="${esc(pidOf(c))}">Patient profile →</a> · ${esc(p.age)} · ${esc(p.sex)}${p.languageName && p.language !== 'en' ? ` · speaks ${esc(p.languageName)}` : ''} · ${p.appointment ? `Appointment ${esc(p.appointment.toLowerCase())}` : 'No appointment set'}${c.contact?.phone ? ` · <a href="tel:${esc(c.contact.phone.replace(/[^\d+]/g, ''))}" title="Call the patient">📞 ${esc(c.contact.phone)}</a>` : ' · <span class="dim">no phone yet</span>'}${c.contact?.email ? ` · <a href="mailto:${esc(c.contact.email)}">✉️ ${esc(c.contact.email)}</a>` : ''}</div></div>
     <div class="spacer"></div>
     ${c.status !== 'intake' ? `${c.assignment ? `<span class="asg" title="${esc(c.assignment.teamLabel)}">${TEAMS_CACHE.teams[c.assignment.team]?.icon || '→'} ${isMine(c) ? 'Assigned to you' : `With ${esc(c.assignment.staffName || c.assignment.teamLabel)}`}</span>` : '<span class="asg none">Not assigned</span>'}<button class="btn btn-sm" data-transfer>⇄ Transfer</button>` : ''}
-    ${live ? '<span class="pill live"><span class="dot"></span>Talking to Ava</span>' : c.status === 'replied' ? '<span class="pill ok"><span class="dot"></span>Message sent</span>' : u ? `<span class="urg-badge urg-${u}">${URGENCY[u].label}</span>` : ''}
+    ${live ? '<span class="pill live"><span class="dot"></span>Talking to Steve</span>' : c.status === 'replied' ? '<span class="pill ok"><span class="dot"></span>Message sent</span>' : u ? `<span class="urg-badge urg-${u}">${URGENCY[u].label}</span>` : ''}
   </div>`);
 
   const banner = live
-    ? `<div class="banner"><span class="dot"></span><div style="flex:1"><b>Ava is talking to ${esc(firstName(p.name))} right now.</b> <span class="muted">Notes fill in below as they speak.</span></div><button class="btn btn-sm" data-force>Submit now</button></div>`
-    : stale ? `<div class="banner stopped"><span class="dot"></span><div style="flex:1"><b>The call ended before Ava finished.</b> <span class="muted">${i.chief_complaint ? 'Submit what she captured to run triage.' : 'Nothing was captured.'}</span></div>${i.chief_complaint ? '<button class="btn btn-sm btn-primary" data-force>Submit &amp; triage</button>' : ''}</div>` : '';
+    ? `<div class="banner"><span class="dot"></span><div style="flex:1"><b>Steve is talking to ${esc(firstName(p.name))} right now.</b> <span class="muted">Notes fill in below as they speak.</span></div><button class="btn btn-sm" data-force>Submit now</button></div>`
+    : stale ? `<div class="banner stopped"><span class="dot"></span><div style="flex:1"><b>The call ended before Steve finished.</b> <span class="muted">${i.chief_complaint ? 'Submit what she captured to run triage.' : 'Nothing was captured.'}</span></div>${i.chief_complaint ? '<button class="btn btn-sm btn-primary" data-force>Submit &amp; triage</button>' : ''}</div>` : '';
   $$('#d-head [data-profile]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openProfile(a.dataset.profile); }));
   const tb = $('#d-head [data-transfer]'); if (tb) tb.onclick = () => openTransfer(c);
   if (patch($('#d-live'), banner)) $('#d-live [data-force]')?.addEventListener('click', (e) => { e.target.disabled = true; forceSubmit(c.id); });
@@ -164,7 +164,7 @@ function renderDetail(fresh = false) {
   const rfPresent = i.red_flags && !/^(no|none|denies)/i.test(i.red_flags.trim());
   const media = c.media || [];
   const briefChanged = patch($('#d-brief'), `
-    <div class="card-title">${c.source === 'self' ? 'Brief from the patient <span class="tag src-badge">Self-service form</span>' : 'Brief from Ava <span class="tag src-badge">ElevenLabs agent</span>'}</div>
+    <div class="card-title">${c.source === 'self' ? 'Brief from the patient <span class="tag src-badge">Self-service form</span>' : 'Brief from Steve <span class="tag src-badge">ElevenLabs agent</span>'}</div>
     ${c.emergencyFlag ? `<div class="emer"><b>Red flag during intake:</b> ${esc(c.emergencyFlag.reason)}. Patient was told to call 999.</div>` : ''}
     <h2 class="cc">${i.chief_complaint ? esc(i.chief_complaint) : `<span class="ph">${live ? 'Listening…' : 'No complaint recorded'}</span>`}</h2>
     ${i.summary ? `<p class="summary-p">${esc(i.summary)}</p>` : '<div style="height:6px"></div>'}
@@ -206,7 +206,7 @@ function renderResearch(c) {
   const badge = r.source ? `<span class="tag src-badge ${r.source !== 'parallel' ? 'demo' : ''}">${r.source === 'parallel' ? 'Parallel' : 'demo data'}</span>` : '<span class="tag src-badge">Parallel</span>';
   let body;
   if (!r.status) {
-    body = `<div class="rs-empty"><div style="font-size:26px">🔬</div><b>Research what the patient told Ava</b>
+    body = `<div class="rs-empty"><div style="font-size:26px">🔬</div><b>Research what the patient told Steve</b>
       <p>Searches NHS, NICE CKS and BNF, reads the guidance and summarises likely causes, red flags, questions to ask and a plan, with sources.</p>
       ${live || c.status === 'intake' ? '<div class="dim" style="font-size:13px">Starts automatically once the notes are submitted.</div>' : '<button class="btn btn-primary btn-sm" data-rs-run>Run research</button>'}</div>`;
   } else {
@@ -300,7 +300,7 @@ function renderMore(c) {
       <dt>Better / worse</dt><dd>${ph(i.aggravating_relieving)}</dd><dt>Medical history</dt><dd>${ph(i.medical_history)}</dd>
       <dt>Medications</dt><dd>${ph(i.medications)}</dd><dt>Their concern</dt><dd>${ph(i.patient_concerns)}</dd></dl>`;
   } else if (D.tab === 'conversation') {
-    body = tx.length ? `<div class="tx">${tx.map((m) => `<div class="m ${m.role}">${m.role === 'tool' ? esc(m.text) : `<small>${m.role === 'agent' ? 'Ava' : esc(firstName(c.patient.name))}</small>${esc(m.text)}`}</div>`).join('')}</div>` : `<div class="empty">${live ? 'Waiting for the first words…' : 'No conversation saved.'}</div>`;
+    body = tx.length ? `<div class="tx">${tx.map((m) => `<div class="m ${m.role}">${m.role === 'tool' ? esc(m.text) : `<small>${m.role === 'agent' ? 'Steve' : esc(firstName(c.patient.name))}</small>${esc(m.text)}`}</div>`).join('')}</div>` : `<div class="empty">${live ? 'Waiting for the first words…' : 'No conversation saved.'}</div>`;
   } else if (D.tab === 'guidance') {
     body = `<div style="margin-bottom:10px">${badge(ev.source, 'Parallel Search API')}</div>` + (ev.status === 'done' ? (ev.results?.length ? `<div class="cites" style="margin:0">${ev.results.map(citeHtml).join('')}</div>` : '<div class="empty">No guidance found.</div>')
       : ev.status === 'pending' ? '<div class="skeleton"></div><div class="skeleton" style="width:75%"></div>' : '<div class="muted" style="font-size:14px">Searches NHS, NICE CKS and patient.info once the notes are submitted.</div>');
@@ -341,7 +341,7 @@ function renderTriage(c) {
   } else if (t.status === 'pending') {
     body = `<div class="muted" style="font-size:14px"><span class="spinner"></span>&nbsp; Checking NHS &amp; NICE guidance on the live web…</div><div class="skeleton" style="margin-top:16px;height:26px;width:50%"></div><div class="skeleton"></div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:65%"></div>`;
   } else {
-    body = `<div class="muted" style="font-size:14px">${isLive(c) ? 'Runs automatically when Ava submits the notes.' : 'Not triaged yet.'}</div>${!isLive(c) && (c.status !== 'intake' || c.intake?.chief_complaint) ? '<button class="btn btn-sm" id="retriage" style="margin-top:12px">Run triage</button>' : ''}`;
+    body = `<div class="muted" style="font-size:14px">${isLive(c) ? 'Runs automatically when Steve submits the notes.' : 'Not triaged yet.'}</div>${!isLive(c) && (c.status !== 'intake' || c.intake?.chief_complaint) ? '<button class="btn btn-sm" id="retriage" style="margin-top:12px">Run triage</button>' : ''}`;
   }
   if (patch($('#d-triage'), `<div class="card-title">Suggested priority ${src}</div>${body}`)) {
     const b = $('#retriage'); if (b) b.onclick = () => (c.status === 'intake' ? forceSubmit(c.id) : api(`/api/cases/${c.id}/retriage`, { method: 'POST' }));
@@ -354,11 +354,11 @@ function quickReplies(c) {
   const when = (c.patient.appointment || 'your appointment').replace(/^Today, /, 'at ').replace(/^Tomorrow, /, 'tomorrow at ');
   const near = c.nearby?.results?.[0]?.name;
   const t = (c.intake?.chief_complaint || '').toLowerCase();
-  const out = [['See you then', `Hi ${n}, thanks for talking everything through with Ava. I've read your notes and I've got a clear picture, so we can get straight to it when I see you ${when}. If anything gets worse before then, call 111.`]];
+  const out = [['See you then', `Hi ${n}, thanks for talking everything through with Steve. I've read your notes and I've got a clear picture, so we can get straight to it when I see you ${when}. If anything gets worse before then, call 111.`]];
   if (/rash|itch|skin|dermatitis|hives/.test(t)) out.push(['Skin advice', `Hi ${n}, thanks for the photo, it really helped. This looks like contact dermatitis, probably from the new washing powder. Switch back to your old one and use a fragrance-free moisturiser until I see you ${when}. If it spreads quickly or blisters, call 111.`]);
-  out.push(['Self-care', `Hi ${n}, I've read everything you told Ava. This sounds like something you can manage at home for now: rest, fluids, and a pharmacist can help with symptoms. We'll talk it through ${when}. If you get worse, call 111.`]);
+  out.push(['Self-care', `Hi ${n}, I've read everything you told Steve. This sounds like something you can manage at home for now: rest, fluids, and a pharmacist can help with symptoms. We'll talk it through ${when}. If you get worse, call 111.`]);
   out.push(['See sooner', `Hi ${n}, thanks for the detail. I'd rather not wait for your appointment, so please go to ${near || 'your nearest urgent treatment centre'} today. If anything gets worse before then, call 999.`]);
-  out.push(['A&E now', `Hi ${n}, I've read what you told Ava and I'd like you to go to A&E now, or call 999 if you feel worse. Please don't drive yourself. I've sent your notes ahead.`]);
+  out.push(['A&E now', `Hi ${n}, I've read what you told Steve and I'd like you to go to A&E now, or call 999 if you feel worse. Please don't drive yourself. I've sent your notes ahead.`]);
   return out;
 }
 
@@ -369,18 +369,16 @@ function renderComposer(c) {
   if (D.composerFor !== c.id) {
     D.composerFor = c.id;
     el.innerHTML = `
-      <div class="card-title">Send a video message <span class="tag src-badge">ElevenLabs → VEED</span></div>
-      <div class="twin-row"><div class="av">${faceHtml(doc)}</div><div><b style="font-size:14px">${esc(doc.name)}</b><div class="muted" style="font-size:12.5px">${doc.voiceCloned ? 'Your voice' : 'Default voice'} · ${doc.photoUrl ? 'your face' : 'default face'} · <a href="#" id="open-twin">${doc.voiceCloned && doc.photoUrl ? 'edit twin' : 'set up twin'}</a></div></div></div>
+      <div class="card-title">Send a voice message <span class="tag src-badge">ElevenLabs</span></div>
+      <div class="twin-row"><div class="av">${faceHtml(doc)}</div><div><b style="font-size:14px">${esc(doc.name)}</b><div class="muted" style="font-size:12.5px">${doc.voiceCloned ? 'Your voice' : 'Default voice'} · <a href="#" id="open-twin">${doc.voiceCloned ? 'edit voice' : 'set up voice'}</a></div></div></div>
       <textarea id="reply-text" placeholder="What would you like to tell ${esc(firstName(c.patient.name))} before the appointment? Two or three sentences."></textarea>
       <div class="qr" id="qr"></div>
-      ${foreign ? `<label class="toggle"><input type="checkbox" id="translate" checked /> Deliver in ${esc(c.patient.languageName)} (VEED dubbing)</label>` : ''}
-      <div class="comp-foot"><span class="est" id="est"></span><div class="spacer"></div><button class="btn btn-accent" id="send-reply">Send video</button></div>
+      <div class="comp-foot"><span class="est" id="est"></span><div class="spacer"></div><button class="btn btn-accent" id="send-reply">Send voice message</button></div>
       <div id="replies"></div>`;
     const ta = $('#reply-text');
     $('#qr').onclick = (e) => { const k = e.target.closest('[data-k]')?.dataset.k; if (k === undefined) return; ta.value = D.qr[k][1]; updateEst(); ta.focus(); };
     ta.oninput = updateEst;
-    $('#translate')?.addEventListener('change', updateEst);
-    $('#send-reply').onclick = () => sendReply(c.id);
+        $('#send-reply').onclick = () => sendReply(c.id);
     $('#open-twin').onclick = (e) => { e.preventDefault(); openTwin(); };
     updateEst();
   }
@@ -390,21 +388,20 @@ function renderComposer(c) {
   const busy = c.replies?.some((r) => r.status === 'processing');
   const btn = $('#send-reply');
   btn.disabled = live || busy;
-  btn.innerHTML = busy ? '<span class="spinner"></span> Rendering…' : live ? 'Waiting for Ava…' : 'Send video';
+  btn.innerHTML = busy ? '<span class="spinner"></span> Sending…' : live ? 'Waiting for Steve…' : 'Send voice message';
 
   const reps = [...(c.replies || [])].reverse();
   if (patch($('#replies'), reps.map((r) => `<div class="rep">
-      <div style="display:flex;align-items:center;gap:8px;font-size:13px"><b>${r.status === 'ready' ? '✓ Delivered' : r.status === 'error' ? '✕ Failed' : 'Creating your video…'}</b><span class="dim">${timeAgo(r.createdAt)}</span><span class="spacer"></span>${r.kind === 'veed' ? `<span class="src-badge">${r.resolution} · ~${r.estSeconds}s</span>` : `<span class="src-badge demo">${r.kind === 'audio' ? 'audio only' : 'demo'}</span>`}</div>
-      ${r.status !== 'ready' || r.kind !== 'veed' ? `<div class="steps">${(r.steps || []).map((s) => `<div class="stp ${s.status}"><span>${s.status === 'done' ? '✓' : s.status === 'running' ? '<span class="spinner"></span>' : s.status === 'error' ? '✕' : '·'}</span><span>${esc(s.label)}</span><span class="ms">${s.ms ? (s.ms / 1000).toFixed(1) + 's' : s.status === 'running' && s.elapsed ? Math.round(s.elapsed / 1000) + 's' : ''}</span></div>`).join('')}</div>` : '<div style="height:10px"></div>'}
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px"><b>${r.status === 'ready' ? '✓ Delivered' : r.status === 'error' ? '✕ Failed' : 'Preparing your voice message…'}</b><span class="dim">${timeAgo(r.createdAt)}</span><span class="spacer"></span><span class="src-badge${r.kind === 'audio' ? '' : ' demo'}">${r.kind === 'audio' ? `voice · ~${r.estSeconds}s` : 'demo'}</span></div>
+      ${r.status !== 'ready' ? `<div class="steps">${(r.steps || []).map((s) => `<div class="stp ${s.status}"><span>${s.status === 'done' ? '✓' : s.status === 'running' ? '<span class="spinner"></span>' : s.status === 'error' ? '✕' : '·'}</span><span>${esc(s.label)}</span><span class="ms">${s.ms ? (s.ms / 1000).toFixed(1) + 's' : s.status === 'running' && s.elapsed ? Math.round(s.elapsed / 1000) + 's' : ''}</span></div>`).join('')}</div>` : '<div style="height:10px"></div>'}
       ${r.error ? `<div class="disclaimer" style="color:var(--emergency)">${esc(r.error.slice(0, 220))}</div><button class="btn btn-sm" style="margin-top:8px" data-retry="${r.id}">↻ Try again</button>` : ''}
-      ${r.videoError ? `<div class="disclaimer" style="color:var(--urgent)">Sent as a voice message because VEED failed: ${esc(r.videoError.slice(0, 220))}</div><button class="btn btn-sm" style="margin-top:8px" data-retry="${r.id}">↻ Try the video again</button>` : ''}
-      ${r.videoUrl ? `<video src="${r.dubbedVideoUrl || r.videoUrl}" controls playsinline></video>` : r.audioUrl ? `<audio src="${r.audioUrl}" controls style="width:100%"></audio>` : ''}
+      ${r.audioUrl ? `<audio src="${r.audioUrl}" controls style="width:100%"></audio>` : ''}
       <div class="muted" style="font-size:13px;margin-top:8px">“${esc(r.text)}”</div>
     </div>`).join(''))) {
     $$('#replies [data-retry]').forEach((b) => (b.onclick = async () => {
       const r = (c.replies || []).find((x) => x.id === b.dataset.retry); if (!r) return;
       b.disabled = true;
-      try { await api(`/api/cases/${c.id}/reply`, { json: { text: r.text, translate: r.language && r.language !== 'en' } }); toast({ title: 'Trying again', body: 'Creating the video…', icon: '🎬' }); }
+      try { await api(`/api/cases/${c.id}/reply`, { json: { text: r.text } }); toast({ title: 'Trying again', body: 'Sending the voice message…', icon: '🎙️' }); }
       catch (e) { toast({ title: 'Could not retry', body: e.message, kind: 'emergency' }); b.disabled = false; }
     }));
   }
@@ -414,10 +411,7 @@ function updateEst() {
   const text = $('#reply-text')?.value || '';
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const secs = Math.max(3, Math.round(words / 2.6));
-  const res = D.config.resolution || '480p';
-  const dub = $('#translate')?.checked;
-  const cost = (secs * (res === '720p' ? 0.15 : 0.08) + (dub ? secs * 0.11 : 0)).toFixed(2);
-  $('#est').textContent = words ? `~${secs}s video${D.config.veed ? ` · ~$${cost}` : ''}` : '';
+  $('#est').textContent = words ? `~${secs}s voice message` : '';
 }
 
 async function sendReply(id) {
@@ -425,9 +419,9 @@ async function sendReply(id) {
   if (!text) { toast({ title: 'Write a message first', icon: '✎' }); return; }
   $('#send-reply').disabled = true;
   try {
-    await api(`/api/cases/${id}/reply`, { json: { text, translate: !!$('#translate')?.checked } });
+    await api(`/api/cases/${id}/reply`, { json: { text } });
     $('#reply-text').value = ''; updateEst();
-    toast({ title: 'Creating your video', body: D.config.veed ? 'Your voice → VEED Fabric. Usually 1–2 minutes.' : 'Demo mode: no VEED key set.', icon: '🎬' });
+    toast({ title: 'Sending your voice message', body: D.config.eleven ? 'Spoken in your voice via ElevenLabs.' : 'Demo mode: no ElevenLabs key set.', icon: '🎙️' });
   } catch (e) { toast({ title: 'Could not send', body: e.message, kind: 'emergency', icon: '!' }); $('#send-reply').disabled = false; }
 }
 
@@ -651,7 +645,7 @@ async function runCheck() {
   $('#check-list').innerHTML = '<div class="muted"><span class="spinner"></span>&nbsp; Checking…</div>';
   try {
     const r = await api('/api/check');
-    const names = { elevenlabs: 'ElevenLabs key', agent: 'Voice agent', parallel: 'Parallel', veed: 'VEED', publicMedia: 'Media hosting' };
+    const names = { elevenlabs: 'ElevenLabs key', agent: 'Voice agent', parallel: 'Parallel' };
     $('#check-list').innerHTML = Object.entries(r).map(([k, v]) => `<div class="check-item fade-up"><span>${v.ok ? '✅' : '⚠️'}</span><b>${names[k] || k}</b><span class="muted">${esc(v.detail)}</span></div>`).join('');
   } catch (e) { $('#check-list').innerHTML = `<div class="emer">${esc(e.message)}</div>`; }
 }
@@ -761,7 +755,7 @@ function renderNotes(c) {
     ? `<div class="card-title">Consultation notes <span class="tag muted">${esc(n.by || '')} · ${timeAgo(n.at)}</span></div>
        <div class="cn-body">${fmtNotes(n.text)}</div>
        <div class="cn-meta"><span>${n.text.split(/\s+/).length} words</span><span class="spacer"></span>
-         ${planOf(n.text) ? '<button class="btn btn-sm btn-ghost" id="cn-plan">Use plan as video message</button>' : ''}
+         ${planOf(n.text) ? '<button class="btn btn-sm btn-ghost" id="cn-plan">Use plan as voice message</button>' : ''}
          <button class="btn btn-sm btn-ghost" id="cn-copy">Copy</button>
          <button class="dictate-btn" id="cn-open">🗣️ Edit / dictate more</button></div>`
     : `<div class="card-title">Consultation notes</div>

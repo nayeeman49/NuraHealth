@@ -60,7 +60,7 @@ function renderKpis() {
   const today = new Date().toDateString();
   const moves = A.cases.flatMap((c) => c.routing || []).filter((r) => new Date(r.at).toDateString() === today);
   patch($('#kpis'), `
-    <div class="kpi"><small>Open requests</small><b>${open.length}</b><span>${A.cases.filter((c) => c.status === 'intake').length} still talking to Ava</span></div>
+    <div class="kpi"><small>Open requests</small><b>${open.length}</b><span>${A.cases.filter((c) => c.status === 'intake').length} still talking to Steve</span></div>
     <div class="kpi ${un.length ? 'warn' : ''}"><small>Unassigned</small><b>${un.length}</b><span>${un.length ? 'waiting for a team' : 'all routed ✓'}</span></div>
     <div class="kpi ${hot.length ? 'bad' : ''}"><small>Urgent / emergency</small><b>${hot.length}</b><span>${hot.filter((c) => !c.assignment).length} not yet assigned</span></div>
     <div class="kpi"><small>Median wait</small><b>${waits.length ? fmtWait(waits[Math.floor(waits.length / 2)]) : '—'}</b><span>since the request came in</span></div>
@@ -93,7 +93,7 @@ function renderList() {
     return `<button class="rq ${c.id === A.selected ? 'on' : ''}" data-id="${c.id}" style="--c:${u ? `var(--${u})` : 'var(--line-2)'}">
       <span class="bar"></span>
       <span class="m"><b>${esc(c.patient?.name || 'Patient')}</b> <span class="dim" style="font-size:12.5px">${esc([c.patient?.age, c.patient?.sex?.[0]?.toUpperCase()].filter(Boolean).join(' '))} · ${c.id}</span>
-        <span class="cc">${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Ava now…' : 'No complaint recorded'))}</span>
+        <span class="cc">${esc(c.intake?.chief_complaint || (c.status === 'intake' ? 'Talking to Steve now…' : 'No complaint recorded'))}</span>
         <span class="meta">${a ? `<span class="tm">${teamIcon(a.team)} ${esc(a.staffName || teamLabel(a.team))}</span>` : s ? `<span class="tm none">Unassigned</span><span class="tm sug">→ ${teamIcon(s.team)} ${esc(A.teams[s.team]?.short || s.team)}</span>` : '<span class="tm none">Unassigned</span>'}${a?.priority === 'urgent' ? '<span class="tm" style="background:#fdecec;color:#a12a2a">Priority</span>' : ''}${(c.media || []).length ? `<span class="tm sug">📷 ${c.media.length}</span>` : ''}</span></span>
       <span class="r">${u ? `<span class="urg-badge" style="--c:var(--${u})">${URGENCY[u].label}</span>` : `<span class="pill">${c.status === 'intake' ? 'Live' : 'Triaging'}</span>`}<span class="wait">${['replied', 'closed'].includes(c.status) ? 'done' : `waiting ${fmtWait(waitMin(c))}`}</span></span>
     </button>`;

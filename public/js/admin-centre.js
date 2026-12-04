@@ -46,7 +46,7 @@ const ic = (n, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 
 // ---------------------------------------------------------------- constants
 const URG = { emergency: ['Emergency', 'var(--red)'], urgent: ['Urgent', 'var(--orange)'], routine: ['Routine', 'var(--amber)'], self_care: ['Self-care', 'var(--green)'] };
-const STATUS = { intake: ['On call with Ava', 'var(--blue)'], new: ['New', 'var(--violet)'], triaged: ['Triaged', 'var(--accent)'], in_review: ['In review', 'var(--orange)'], replied: ['Replied', 'var(--green)'], closed: ['Closed', 'var(--dim)'] };
+const STATUS = { intake: ['On call with Steve', 'var(--blue)'], new: ['New', 'var(--violet)'], triaged: ['Triaged', 'var(--accent)'], in_review: ['In review', 'var(--orange)'], replied: ['Replied', 'var(--green)'], closed: ['Closed', 'var(--dim)'] };
 const PRIO = { urgent: ['Urgent', 'var(--red)'], soon: ['Soon', 'var(--orange)'], routine: ['Routine', 'var(--accent)'] };
 const SLA_H = { duty_gp: 2, gp: 48, nurse: 168, pharmacist: 48, physio: 168, mental_health: 168, skin: 336, social: 336, reception: 24, urgent_care: 0.25 };
 const SLA_U = { emergency: 0.25, urgent: 2, routine: 48, self_care: 72 };
@@ -217,10 +217,11 @@ const VIEWS = [
   ['overview', 'Overview', 'home'], ['tickets', 'Requests', 'ticket'], ['appointments', 'Appointments', 'cal'],
   ['patients', 'Patients', 'users'], ['team', 'Team & rota', 'team'], ['analytics', 'Analytics', 'chart'], ['audit', 'Audit log', 'shield'],
 ];
+const EXT = {}, XACT = {}; // views and actions registered by /js/admin-extras.js
 function renderNav() {
   const un = unassigned().length, br = openCases().filter((c) => slaOf(c).state === 'bad').length;
   const badge = { tickets: openCases().length ? `<span class="badge ${br ? 'red' : ''}">${openCases().length}</span>` : '', overview: un ? `<span class="badge live">${un}</span>` : '', appointments: `<span class="badge">${apptsOn(S.day).filter((a) => a.status !== 'cancelled').length}</span>` };
-  $('#nav').innerHTML = VIEWS.map(([k, label, icon]) => `<button class="nav-btn ${S.view === k ? 'on' : ''}" data-view="${k}" title="${label}">${ic(icon)}<span>${label}</span>${badge[k] || ''}</button>`).join('');
+  $('#nav').innerHTML = VIEWS.map(([k, label, icon, grp]) => (grp ? `<div class="nav-label nav-grp">${grp}</div>` : '') + `<button class="nav-btn ${S.view === k ? 'on' : ''}" data-view="${k}" title="${label}">${ic(icon)}<span>${label}</span>${badge[k] || (EXT[k]?.badge?.() ?? '')}</button>`).join('');
   const all = apptsOn(CDAY).filter((a) => a.status !== 'cancelled'), done = all.filter((a) => ['done', 'dna'].includes(a.status)).length;
   $('#session').innerHTML = `<b>Practice today</b>${done} of ${all.length} appointments complete · ${un} unrouted<div class="bar"><i style="width:${all.length ? (done / all.length) * 100 : 0}%"></i></div>`;
   const { m, demo } = clinicNow();
@@ -229,14 +230,15 @@ function renderNav() {
   $('#theme').innerHTML = ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon');
   $('#live-dot').className = 'chip ' + (S.liveErr ? 'red' : 'green'); $('#live-dot').innerHTML = `<span class="d"></span>${S.liveErr ? 'Offline' : 'Live'}`;
 }
-function go(view) { S.view = view; S.sel.clear(); try { history.replaceState(null, '', '#' + view); } catch {} render(); $('#content').scrollTop = 0; }
+function go(view) { $('#content').classList.remove('no-anim'); S.view = view; S.sel.clear(); try { history.replaceState(null, '', '#' + view); } catch {} render(); $('#content').scrollTop = 0; }
 function render() {
   renderNav();
   const v = VIEWS.find((x) => x[0] === S.view);
   $('#view-title').textContent = v[1];
   const subs = { overview: `${S.panel.practice.name} · operations at a glance`, tickets: `${openCases().length} open · ${unassigned().length} waiting to be routed`, appointments: `${fmtDay(S.day)} · ${COLS().length} clinicians on the rota`, patients: `${S.realPatients.length} Nura Health patients · ${S.panel.patients.length} in demo panel`, team: `${activeStaff().length} of ${S.staff.length} staff active · ${Object.keys(S.teams).length} care teams`, analytics: 'Demand, routing and capacity', audit: 'Every action on every request, newest first' };
-  $('#view-sub').textContent = subs[S.view];
-  $('#content').innerHTML = ({ overview: vOverview, tickets: vTickets, appointments: vAppts, patients: vPatients, team: vTeam, analytics: vAnalytics, audit: vAudit })[S.view]();
+  $('#view-sub').textContent = subs[S.view] ?? EXT[S.view]?.sub?.() ?? '';
+  $('#content').innerHTML = (EXT[S.view]?.render || { overview: vOverview, tickets: vTickets, appointments: vAppts, patients: vPatients, team: vTeam, analytics: vAnalytics, audit: vAudit }[S.view])();
+  EXT[S.view]?.after?.();
   if (S.view === 'appointments') { const nl = $('#agnow'); if (nl && !S._scrolled) { $('.ag-scroll')?.scrollTo({ top: Math.max(0, nl.offsetTop - 200) }); S._scrolled = true; } }
   if (S.drawer) renderDrawer();
 }
@@ -254,7 +256,7 @@ function vOverview() {
   const feed = S.cases.flatMap((c) => (c.events || []).map((e) => ({ ...e, c }))).sort((a, b) => new Date(b.t) - new Date(a.t)).slice(0, 9);
   const pipe = ['intake', 'new', 'triaged', 'in_review', 'replied', 'closed'].map((s) => ({ s, n: S.cases.filter((c) => c.status === s).length }));
   return `
-  <div class="greet"><div><h2>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(S.admin.name.split(' ')[0])}</h2><p>${un.length} requests waiting to be routed · ${br.length} past their response time · ${arrived} patients in the waiting room</p></div><span class="spacer"></span>
+  <div class="greet"><div><h2>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, <em>${esc(S.admin.name.split(' ')[0])}</em></h2><p>${un.length} requests waiting to be routed · ${br.length} past their response time · ${arrived} patients in the waiting room</p></div><span class="spacer"></span>
     <button class="btn" data-act="book-new">${ic('plus')} Book appointment</button>${un.length ? `<button class="btn btn-accent" data-act="auto-route">${ic('zap')} Auto-route ${un.length}</button>` : `<button class="btn btn-accent" data-view="tickets">${ic('ticket')} Open requests</button>`}</div>
   <div class="kpis">
     ${kpi('ticket', 'var(--accent)', open.length, 'Open requests', `${S.cases.length} total`, [9, 12, 10, 14, 13, 16, open.length], 'tickets')}
@@ -352,7 +354,8 @@ function renderDrawer() {
   const html = d.kind === 'ticket' ? ticketDrawer(d) : d.kind === 'patient' ? patientDrawer(d) : apptDrawer(d);
   if (!html) return closeDrawer();
   const keep = $('#tr-note')?.value;
-  $('#drawer-root').innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog">${html}</aside>`;
+  { const r = $('#drawer-root'), h = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog">${html}</aside>`, had = !!r.firstChild;
+    if (!(had && r._h === h)) { const b = r.querySelector('.dr-body'), sc = b ? b.scrollTop : 0; r.classList.toggle('no-anim', had); r.innerHTML = h; r._h = h; if (had && sc) { const nb = r.querySelector('.dr-body'); if (nb) nb.scrollTop = sc; } } }
   if (keep && $('#tr-note')) $('#tr-note').value = keep;
 }
 function ticketDrawer(d) {
@@ -362,7 +365,7 @@ function ticketDrawer(d) {
   const appts = allAppts().filter((x) => x.caseId === c.id || (x.real && x.pid === c.patientId));
   let body = '';
   if (d.tab === 'overview') body = `<div class="g2"><div class="stack">
-      <div class="card"><div class="card-h"><h3>Presenting problem</h3>${urgChip(c)}</div><b style="font-size:15px">${esc(c.intake?.chief_complaint || 'Intake in progress')}</b><p class="muted" style="font-size:13.5px;line-height:1.6">${esc(c.intake?.summary || 'Ava is still talking to the patient.')}</p>
+      <div class="card"><div class="card-h"><h3>Presenting problem</h3>${urgChip(c)}</div><b style="font-size:15px">${esc(c.intake?.chief_complaint || 'Intake in progress')}</b><p class="muted" style="font-size:13.5px;line-height:1.6">${esc(c.intake?.summary || 'Steve is still talking to the patient.')}</p>
         ${Object.keys(pr).length ? `<div class="probbar">${['emergency', 'urgent', 'routine', 'self_care'].map((k) => `<i style="width:${(pr[k] || 0) * 100}%;background:${URG[k][1]}" title="${URG[k][0]} ${Math.round((pr[k] || 0) * 100)}%"></i>`).join('')}</div><div class="legend" style="margin-top:6px">${['emergency', 'urgent', 'routine', 'self_care'].map((k) => `<span><i style="background:${URG[k][1]}"></i>${URG[k][0]} ${Math.round((pr[k] || 0) * 100)}%</span>`).join('')}</div>` : ''}</div>
       <div class="card"><div class="card-h"><h3>Intake details</h3></div><dl class="kv2">${[['Onset', c.intake?.onset], ['Severity', c.intake?.severity], ['Allergies', c.intake?.allergies], ['Medication', c.intake?.medications], ['History', c.intake?.medical_history], ['Photos', c.media?.length ? `${c.media.length} uploaded` : ''], ['Language', c.patient?.languageName]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') || '<dt>Status</dt><dd>Waiting for intake</dd>'}</dl></div></div>
     <div class="stack">
@@ -443,7 +446,7 @@ function vPatients() {
   const nextAp = (pid) => all.filter((a) => a.pid === pid && a.status === 'booked' && (a.day > CDAY || (a.day === CDAY && a.start >= clinicNow().m))).sort((a, b) => a.day - b.day || a.start - b.start)[0];
   const openN = (pid) => S.cases.filter((c) => c.patientId === pid && isOpen(c)).length;
   return `<div class="toolbar"><input class="inp" id="pq" placeholder="Search name, NHS no., complaint, area…" value="${esc(S.pq)}"/><span class="spacer"></span><button class="btn btn-accent" data-act="book-new">${ic('plus')} Book appointment</button></div>
-  <div class="card-h" style="margin:4px 2px 10px"><h3>Nura Health patients</h3><span class="chip live green"><span class="d"></span>live</span><span class="sub">${real.length} people who checked in with Ava</span></div>
+  <div class="card-h" style="margin:4px 2px 10px"><h3>Nura Health patients</h3><span class="chip live green"><span class="d"></span>live</span><span class="sub">${real.length} people who checked in with Steve</span></div>
   <div class="card" style="padding:0;overflow:auto;margin-bottom:22px"><table class="ptable"><thead><tr><th>Patient</th><th>Age</th><th>Location</th><th>Last request</th><th>Urgency</th><th>Visits</th><th>Open</th><th>Next appointment</th><th>Contact</th><th>Last seen</th></tr></thead><tbody>${real.map((p) => { const n = nextAp(p.id); return `<tr data-ppat="${esc(p.id)}"><td><div class="who">${avI(p.name, 32)}<b>${esc(p.name)}</b></div></td><td>${esc(p.age || '—')}</td><td>${esc(p.location || '—')}</td><td style="max-width:240px">${esc(p.lastComplaint || '—')}</td><td>${p.lastUrgency ? `<span class="chip" style="color:${URG[p.lastUrgency]?.[1]};background:color-mix(in srgb, ${URG[p.lastUrgency]?.[1]} 13%, transparent)">${URG[p.lastUrgency]?.[0]}</span>` : '—'}</td><td>${p.visits}</td><td>${openN(p.id) ? `<span class="chip amber">${openN(p.id)}</span>` : '<span class="dim">0</span>'}</td><td>${n ? `${fmtDay(n.day)} ${hhmm(n.start)}` : '<span class="dim">—</span>'}</td><td class="dim" style="font-size:12px">${esc(p.admin?.phone || '')}</td><td class="dim">${ago(p.lastSeen)}</td></tr>`; }).join('') || `<tr><td colspan="10" class="empty">${S.liveErr ? 'Start the Nura Health server to load patients' : 'No Nura Health patients yet'}</td></tr>`}</tbody></table></div>
   <div class="card-h" style="margin:4px 2px 10px"><h3>Practice list (demo)</h3><span class="sub">${demo.length} fictional patients</span></div>
   <div class="card" style="padding:0;overflow:auto"><table class="ptable"><thead><tr><th>Patient</th><th>NHS no.</th><th>Age</th><th>Area</th><th>Usual GP</th><th>Flags</th><th>Next appointment</th><th>Phone</th></tr></thead><tbody>${demo.map((p) => { const n = nextAp(p.id); return `<tr data-dpat="${p.id}"><td><div class="who">${avP(p, 32)}<b>${esc(p.name)}</b></div></td><td class="mono" style="font-size:12px">${p.nhs}</td><td>${p.age}${p.sex}</td><td>${esc(p.area)}</td><td>${esc(p.usualGp)}</td><td>${p.flags.slice(0, 2).map((f) => `<span class="chip violet">${esc(f)}</span>`).join(' ') || '<span class="dim">—</span>'}</td><td>${n ? `${fmtDay(n.day)} ${hhmm(n.start)}` : '<span class="dim">—</span>'}</td><td class="dim" style="font-size:12px">${esc(p.phone)}</td></tr>`; }).join('')}</tbody></table></div>`;
@@ -525,19 +528,41 @@ const staffOpts = (sel) => COLS().map((s) => `<option value="${s.id}" ${s.id ===
 const dayOpts = (sel) => workDays().map((d) => `<option value="${d}" ${d === sel ? 'selected' : ''}>${fmtDay(d)}</option>`).join('');
 const timeOpts = (sel) => { let o = ''; for (let t = DAY_START; t < DAY_END; t += 10) o += `<option value="${t}" ${t === sel ? 'selected' : ''}>${hhmm(t)}</option>`; return o; };
 function freeSlot(sid, day, len = 10, from = DAY_START) { const busy = apptsOn(day).filter((a) => a.staffId === sid && a.status !== 'cancelled'); for (let t = Math.ceil(from / 10) * 10; t + len <= DAY_END; t += 10) { if (t >= 750 && t < 820) continue; if (!busy.some((a) => t < a.start + a.len && t + len > a.start)) return t; } return DAY_START; }
+const lunch = (t) => t >= 750 && t < 820;
+// Free start times (10-min grid, lunch excluded, nothing in the past) for one clinician on one day.
+function freeSlots(sid, day, len = 10) {
+  const busy = apptsOn(day).filter((a) => a.staffId === sid && a.status !== 'cancelled');
+  const from = day === CDAY ? Math.ceil(clinicNow().m / 10) * 10 : DAY_START, out = [];
+  for (let t = Math.max(DAY_START, from); t + len <= DAY_END; t += 10) { if (lunch(t)) continue; if (!busy.some((a) => t < a.start + a.len && t + len > a.start)) out.push(t); }
+  return out;
+}
+// Earliest free slot: one clinician, or (sid === 'auto') whoever is free soonest.
+function nextFree(sid, len = 10) {
+  const ids = sid === 'auto' ? COLS().map((s) => s.id) : [sid];
+  for (const day of workDays()) {
+    let best = null;
+    for (const id of ids) { const t = freeSlots(id, day, len)[0]; if (t !== undefined && (!best || t < best.t)) best = { sid: id, day, t }; }
+    if (best) return best;
+  }
+  return null;
+}
 function mBook({ pid = '', real = false, caseId = null, staffId, day = S.day, start, reason = '' } = {}) {
   const pats = [...S.realPatients.map((p) => [`r:${p.id}`, `${p.name} · Nura Health`]), ...S.panel.patients.map((p) => [`d:${p.id}`, `${p.name} · ${p.nhs}`])];
   const pv = pid ? `${real ? 'r' : 'd'}:${pid}` : '';
   staffId ||= COLS()[0]?.id; start ??= freeSlot(staffId, day, 10, day === CDAY ? clinicNow().m : DAY_START);
-  modal({ title: 'Book appointment', sub: caseId ? `From request ${esc(caseId)}` : 'Live Nura Health patients are saved to the server; demo patients are kept in this browser', ok: 'Book', body: `
+  const f = modal({ title: 'Book appointment', sub: caseId ? `From request ${esc(caseId)}` : 'Live Nura Health patients are saved to the server; demo patients are kept in this browser', ok: 'Book', body: `
     <label class="f">Patient<select class="inp" name="pat" ${pid ? 'disabled' : ''}>${pv ? '' : '<option value="">Choose a patient…</option>'}${pats.map(([v, l]) => `<option value="${esc(v)}" ${v === pv ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-    <label class="f">Clinician<select class="inp" name="staff">${staffOpts(staffId)}</select></label>
+    <label class="f">Clinician<select class="inp" name="staff"><option value="auto">Any clinician (first free)</option>${staffOpts(staffId)}</select></label>
     <div class="g2" style="gap:10px"><label class="f">Day<select class="inp" name="day">${dayOpts(day)}</select></label><label class="f">Time<select class="inp" name="start">${timeOpts(start)}</select></label></div>
+    <div class="slotbar"><button type="button" class="btn btn-sm btn-accent" id="bk-next">⚡ Assign to next free slot</button><button type="button" class="btn btn-sm" id="bk-check">Check timetable</button></div>
+    <div class="slotgrid" id="bk-slots" style="display:none"></div><div class="slotmsg" id="bk-msg"></div>
     <div class="g2" style="gap:10px"><label class="f">Type<select class="inp" name="mode">${['in_person', 'phone', 'video'].map((k) => `<option value="${k}">${MODE[k][1]}</option>`).join('')}</select></label><label class="f">Length<select class="inp" name="len">${[10, 15, 20, 30, 40].map((n) => `<option value="${n}">${n} min</option>`).join('')}</select></label></div>
     <label class="f">Reason<input class="inp" name="reason" value="${esc(reason)}" placeholder="e.g. Follow-up of chest pain"/></label>`,
     onOk: async (v) => {
       const pk = pv || v.pat; if (!pk) { toast('Choose a patient'); return false; }
-      const [kind, id] = [pk.slice(0, 1), pk.slice(2)], sid = v.staff, d = +v.day, st = +v.start, len = +v.len;
+      const [kind, id] = [pk.slice(0, 1), pk.slice(2)], len = +v.len;
+      let sid = v.staff, d = +v.day, st = +v.start;
+      if (sid === 'auto') { const nf = nextFree('auto', len); if (!nf) { toast('No free slots in the next 6 working days'); return false; } ({ sid, day: d, t: st } = nf); }
       const clash = apptsOn(d).find((a) => a.staffId === sid && a.status !== 'cancelled' && st < a.start + a.len && st + len > a.start);
       if (clash && !confirm(`${staffById(sid)?.name} already has ${hhmm(clash.start)} booked. Double-book?`)) return false;
       if (kind === 'r') {
@@ -547,6 +572,26 @@ function mBook({ pid = '', real = false, caseId = null, staffId, day = S.day, st
       } else { const nid = 'n-' + Date.now().toString(36); L('newAp')[nid] = { id: nid, demo: true, pid: id, staffId: sid, day: d, start: st, len, type: 'Routine', reason: v.reason || 'Booked by reception', mode: v.mode }; persist(); }
       S.day = d; S.apSel = null; render(); toast(`Booked ${hhmm(st)} ${fmtDay(d)} with ${staffById(sid)?.name}`);
     } });
+  const msg = (t) => ($('#bk-msg').textContent = t);
+  const setSel = (sid, d, t) => { if (sid) f.staff.value = sid; f.day.value = d; f.start.value = t; };
+  const render_ = () => {
+    const box = $('#bk-slots'), len = +f.len.value, sid = f.staff.value;
+    if (sid === 'auto') { box.style.display = 'none'; return; }
+    const free = freeSlots(sid, +f.day.value, len), n = staffById(sid)?.name || 'Clinician';
+    box.innerHTML = free.length ? free.map((t) => `<button type="button" class="slotchip ${+f.start.value === t ? 'on' : ''}" data-t="${t}">${hhmm(t)}</button>`).join('') : '<span class="muted">No free slots this day.</span>';
+    msg(free.length ? `${n} has ${free.length} free ${len}-minute slot${free.length === 1 ? '' : 's'} on ${fmtDay(+f.day.value)}.` : `${n} is fully booked on ${fmtDay(+f.day.value)}.`);
+  };
+  $('#bk-slots').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; f.start.value = b.dataset.t; render_(); };
+  $('#bk-check').onclick = () => { if (f.staff.value === 'auto') { f.staff.value = staffId; } const box = $('#bk-slots'); box.style.display = ''; render_(); };
+  $('#bk-next').onclick = () => {
+    const len = +f.len.value, nf = nextFree(f.staff.value, len);
+    if (!nf) return msg('No free slots in the next 6 working days.');
+    setSel(nf.sid, nf.day, nf.t); const who = staffById(nf.sid)?.name;
+    if ($('#bk-slots').style.display !== 'none') render_();
+    msg(`Next free slot: ${who}, ${fmtDay(nf.day)} at ${hhmm(nf.t)}. Press Book to confirm.`);
+  };
+  ['staff', 'day', 'len'].forEach((n) => f[n].addEventListener('change', () => { if ($('#bk-slots').style.display !== 'none') render_(); }));
+  f.start.addEventListener('change', () => { if ($('#bk-slots').style.display !== 'none') render_(); });
 }
 function mMove(a) {
   modal({ title: 'Reschedule appointment', sub: `${esc(patientOf(a)?.name || '')} · currently ${fmtDay(a.day)} ${hhmm(a.start)}`, ok: 'Move', body: `
@@ -621,6 +666,7 @@ async function act(a, el) {
       case 'toggle-staff': { const s = staffById(el.dataset.sid); await api(`/api/staff/${s.id}`, 'PATCH', { active: s.active === false }); await loadStaff(); render(); return toast(`${s.name} is ${s.active === false ? 'away' : 'available'}`); }
       case 'export': { const rows = [['time', 'type', 'request', 'patient', 'event']]; S.cases.forEach((cc) => (cc.events || []).forEach((e) => rows.push([e.t, e.type, cc.id, cc.patient?.name || '', e.text]))); const csv = rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const an = document.createElement('a'); an.href = url; an.download = `nura-health-audit-${new Date().toISOString().slice(0, 10)}.csv`; an.click(); return toast('Audit log exported'); }
       case 'signout': try { localStorage.removeItem('fl_admin'); } catch {} location.href = '/'; return;
+      default: if (XACT[a]) return XACT[a](el);
     }
   } catch (e) { toast('Something went wrong: ' + e.message); console.error(e); }
 }
@@ -701,8 +747,12 @@ async function refresh() { await Promise.all([loadCases(), loadStaff()]); render
 let tickN = 0;
 async function poll() {
   await Promise.all([loadCases(), loadStaff(), ++tickN % 3 === 0 ? loadAppts() : null]);
+  const sig = JSON.stringify([S.cases, S.staff, S.loads, S.realAppts, S.liveErr]);
+  if (sig === S._sig) return; // nothing changed: no redraw, no flash
+  S._sig = sig;
+  const keepScroll = $('#content').scrollTop; $('#content').classList.add('no-anim');
   const busy = $('#modal-root').innerHTML || S.drag || document.activeElement?.matches?.('input,select,textarea') || $('#tr-note');
-  if (!busy) render(); else renderNav();
+  if (!busy) { render(); $('#content').scrollTop = keepScroll; } else renderNav();
 }
 const FALLBACK_TEAMS = { duty_gp: { label: 'Duty GP', short: 'Duty GP', icon: '🚨', desc: 'Same-day urgent problems', sla: 'Within 2 hours' }, gp: { label: 'GP team', short: 'GP', icon: '🩺', desc: 'New or complex problems', sla: 'Within 2 working days' }, nurse: { label: 'Practice nurse', short: 'Nurse', icon: '💉', desc: 'Nursing tasks', sla: 'Within 1 week' }, pharmacist: { label: 'Clinical pharmacist', short: 'Pharmacist', icon: '💊', desc: 'Medication questions', sla: 'Within 2 working days' }, physio: { label: 'First contact physio', short: 'Physio', icon: '🦴', desc: 'MSK', sla: 'Within 1 week' }, mental_health: { label: 'Mental health practitioner', short: 'Mental health', icon: '🧠', desc: 'Mood, anxiety', sla: 'Within 1 week' }, skin: { label: 'Skin clinic', short: 'Skin clinic', icon: '🧴', desc: 'Skin', sla: 'Within 2 weeks' }, social: { label: 'Social prescriber', short: 'Social', icon: '🤝', desc: 'Wellbeing', sla: 'Within 2 weeks' }, reception: { label: 'Care navigation', short: 'Reception', icon: '📋', desc: 'Admin', sla: 'Within 1 working day' }, urgent_care: { label: 'Urgent care (A&E / 999)', short: 'A&E', icon: '🏥', desc: 'Emergency', sla: 'Immediately' } };
 const FALLBACK_STAFF = [['st_khan', 'Dr Amara Khan', 'GP partner', 'gp'], ['st_okafor', 'Dr James Okafor', 'Duty GP', 'duty_gp'], ['st_rossi', 'Dr Sofia Rossi', 'GP, dermatology', 'skin'], ['st_patel_gp', 'Dr Ravi Patel', 'Salaried GP', 'gp'], ['st_mensah', 'Grace Mensah', 'Practice nurse', 'nurse'], ['st_hughes', 'Tom Hughes', 'Advanced nurse practitioner', 'duty_gp'], ['st_rahman', 'Aisha Rahman', 'Clinical pharmacist', 'pharmacist'], ['st_carter', 'Ben Carter', 'First contact physiotherapist', 'physio'], ['st_price', 'Hannah Price', 'Mental health practitioner', 'mental_health'], ['st_ali', 'Omar Ali', 'Social prescribing link worker', 'social'], ['st_evans', 'Chloe Evans', 'Care navigator', 'reception']].map(([id, name, role, team]) => ({ id, name, role, team, active: true }));
@@ -716,6 +766,7 @@ const FALLBACK_STAFF = [['st_khan', 'Dr Amara Khan', 'GP partner', 'gp'], ['st_o
     S.day = CDAY;
     await Promise.all([loadCases(), loadStaff(), loadAppts()]);
     S.demoAppts = buildDemoAppts();
+    try { window.NA = { S, $, $$, esc, ic, I, api, toast, modal, closeModal, avI, avP, T, ago, render, renderNav, go, refresh, loadStaff, hhmm, fmtDay, CDAY, TODAY, allAppts, apptsOn, patientOf, activeStaff, staffById, COLS, openCases, urg, slaOf, teamOf, initials, hue, TEAM_C, L, persist, dayDate, sameDay, EXT, XACT, VIEWS, URG, STATUS, DAY_START, DAY_END, freeSlot, openTicket, openPatientD }; await import('/js/admin-extras.js'); } catch (e) { console.error('admin-extras failed', e); }
     const hv = location.hash.slice(1); if (VIEWS.some((v) => v[0] === hv)) S.view = hv;
     render();
     const tk = /^#ticket=(.+)$/.exec(location.hash); if (tk) openTicket(decodeURIComponent(tk[1]));

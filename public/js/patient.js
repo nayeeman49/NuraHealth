@@ -2,7 +2,7 @@ import { extractIntake } from './narrative.js';
 import { $, esc, api, patch, events, URGENCY, firstName, sevMeter, toast, chime, avatarSvg, hostOf } from './common.js';
 
 const params = new URLSearchParams(location.search);
-const MODE = params.get('mode'); // 'live' (talk to Ava) | 'self' (fill the form by voice or typing) | null
+const MODE = params.get('mode'); // 'live' (talk to Steve) | 'self' (fill the form by voice or typing) | null
 const S = {
   config: null, doctor: null, demo: false,
   patient: null, caseId: null, caseData: null,
@@ -28,7 +28,7 @@ const FIELDS = [
   ['patient_concerns', 'Your main worry', true],
 ];
 
-// Topics shown as chips that tick off as Ava covers them.
+// Topics shown as chips that tick off as Steve covers them.
 const TOPICS = [
   ['Symptoms', ['chief_complaint']],
   ['When it started', ['onset', 'duration']],
@@ -41,20 +41,20 @@ const TOPICS = [
 const has = (k) => S.intake[k] !== undefined && S.intake[k] !== null && S.intake[k] !== '';
 
 const GREETINGS = {
-  en: (n) => `Hi ${n}, I'm Ava. Before your appointment, tell me what's been bothering you.`,
-  es: (n) => `Hola ${n}, soy Ava, la enfermera de Nura Health. Te haré unas preguntas rápidas para que un médico lo revise hoy. ¿Qué te pasa?`,
-  fr: (n) => `Bonjour ${n}, je suis Ava, l'infirmière de Nura Health. Je vais vous poser quelques questions pour qu'un médecin puisse voir ça aujourd'hui. Qu'est-ce qui ne va pas ?`,
-  de: (n) => `Hallo ${n}, ich bin Ava, die Pflegekraft bei Nura Health. Ich stelle Ihnen ein paar kurze Fragen, damit sich heute ein Arzt das ansehen kann. Was beschäftigt Sie?`,
-  it: (n) => `Ciao ${n}, sono Ava, l'infermiera di Nura Health. Ti farò qualche domanda veloce così un medico potrà vederti oggi. Cosa ti disturba?`,
-  pt: (n) => `Olá ${n}, sou a Ava, a enfermeira da Nura Health. Vou fazer algumas perguntas rápidas para que um médico possa ver isto hoje. O que se passa?`,
-  pl: (n) => `Cześć ${n}, jestem Ava, pielęgniarka w Nura Health. Zadam Ci kilka krótkich pytań, żeby lekarz mógł to dziś zobaczyć. Co Ci dolega?`,
-  tr: (n) => `Merhaba ${n}, ben Ava, Nura Health'un hemşiresiyim. Bir doktorun bugün bakabilmesi için birkaç kısa soru soracağım. Sizi ne rahatsız ediyor?`,
-  ro: (n) => `Bună ${n}, sunt Ava, asistenta de la Nura Health. Îți voi pune câteva întrebări rapide ca un medic să se uite azi. Ce te supără?`,
-  ar: (n) => `مرحباً ${n}، أنا آفا، الممرضة في فيرست لوك. سأطرح عليك بعض الأسئلة السريعة حتى يتمكن الطبيب من رؤية حالتك اليوم. ما الذي يزعجك؟`,
-  hi: (n) => `नमस्ते ${n}, मैं आवा हूँ, Nura Health की नर्स। मैं कुछ छोटे सवाल पूछूँगी ताकि आज ही एक डॉक्टर इसे देख सकें। आपको क्या परेशानी है?`,
-  zh: (n) => `你好，${n}，我是 Nura Health 的护士 Ava。我会问你几个简单的问题，以便医生今天就能查看。你哪里不舒服？`,
-  ru: (n) => `Здравствуйте, ${n}, я Ава, медсестра Nura Health. Я задам несколько коротких вопросов, чтобы врач посмотрел это сегодня. Что вас беспокоит?`,
-  uk: (n) => `Вітаю, ${n}, я Ава, медсестра Nura Health. Я поставлю кілька коротких запитань, щоб лікар подивився це сьогодні. Що вас турбує?`,
+  en: (n) => `Hi ${n}, I'm Steve. Before your appointment, tell me what's been bothering you.`,
+  es: (n) => `Hola ${n}, soy Steve, el enfermero de Nura Health. Te haré unas preguntas rápidas para que un médico lo revise hoy. ¿Qué te pasa?`,
+  fr: (n) => `Bonjour ${n}, je suis Steve, l'infirmier de Nura Health. Je vais vous poser quelques questions pour qu'un médecin puisse voir ça aujourd'hui. Qu'est-ce qui ne va pas ?`,
+  de: (n) => `Hallo ${n}, ich bin Steve, die Pflegekraft bei Nura Health. Ich stelle Ihnen ein paar kurze Fragen, damit sich heute ein Arzt das ansehen kann. Was beschäftigt Sie?`,
+  it: (n) => `Ciao ${n}, sono Steve, l'infermiere di Nura Health. Ti farò qualche domanda veloce così un medico potrà vederti oggi. Cosa ti disturba?`,
+  pt: (n) => `Olá ${n}, sou o Steve, o enfermeiro da Nura Health. Vou fazer algumas perguntas rápidas para que um médico possa ver isto hoje. O que se passa?`,
+  pl: (n) => `Cześć ${n}, jestem Steve, pielęgniarz w Nura Health. Zadam Ci kilka krótkich pytań, żeby lekarz mógł to dziś zobaczyć. Co Ci dolega?`,
+  tr: (n) => `Merhaba ${n}, ben Steve, Nura Health'un hemşiresiyim. Bir doktorun bugün bakabilmesi için birkaç kısa soru soracağım. Sizi ne rahatsız ediyor?`,
+  ro: (n) => `Bună ${n}, sunt Steve, asistentul de la Nura Health. Îți voi pune câteva întrebări rapide ca un medic să se uite azi. Ce te supără?`,
+  ar: (n) => `مرحباً ${n}، أنا ستيف، الممرض في Nura Health. سأطرح عليك بعض الأسئلة السريعة حتى يتمكن الطبيب من رؤية حالتك اليوم. ما الذي يزعجك؟`,
+  hi: (n) => `नमस्ते ${n}, मैं स्टीव हूँ, Nura Health का नर्स। मैं कुछ छोटे सवाल पूछूँगी ताकि आज ही एक डॉक्टर इसे देख सकें। आपको क्या परेशानी है?`,
+  zh: (n) => `你好，${n}，我是 Nura Health 的护士 Steve。我会问你几个简单的问题，以便医生今天就能查看。你哪里不舒服？`,
+  ru: (n) => `Здравствуйте, ${n}, я Стив, медбрат Nura Health. Я задам несколько коротких вопросов, чтобы врач посмотрел это сегодня. Что вас беспокоит?`,
+  uk: (n) => `Вітаю, ${n}, я Стив, медбрат Nura Health. Я поставлю кілька коротких запитань, щоб лікар подивився це сьогодні. Що вас турбує?`,
 };
 
 // ============================================================ boot
@@ -69,7 +69,7 @@ async function init() {
   if (S.self) {
     $('#start-btn').textContent = 'Start my notes →';
     document.querySelector('.checkin-card .muted').textContent = 'Ten seconds, then you can speak or type your answers.';
-    if (MODE === 'live') toast({ title: 'Voice nurse not set up', body: 'Ava needs ELEVENLABS_AGENT_ID, so you can speak or type into the form instead.', icon: 'ℹ', ms: 9000 });
+    if (MODE === 'live') toast({ title: 'Voice nurse not set up', body: 'Steve needs ELEVENLABS_AGENT_ID, so you can speak or type into the form instead.', icon: 'ℹ', ms: 9000 });
   }
   $('#app-name').textContent = S.config.appName || 'Nura Health';
   if (S.demo) $('#demo-pill').classList.remove('hidden');
@@ -79,13 +79,15 @@ async function init() {
   if (saved) { for (const k of ['name', 'age', 'sex', 'language', 'location']) if (saved[k]) $(`#checkin-form [name=${k}]`).value = saved[k]; }
   else if (S.demo) { $('#f-name').value = 'Sarah Ahmed'; $('#f-age').value = 29; }
   $('#checkin-form').addEventListener('submit', (e) => { e.preventDefault(); start(); });
-  $('#ava-face').innerHTML = S.config.nursePhoto ? `<img src="${S.config.nursePhoto}" alt="Ava">` : avatarSvg('Ava', 160);
+  $('#ava-face').innerHTML = S.config.nursePhoto ? `<img src="${S.config.nursePhoto}" alt="Steve">` : '<div class="mono"><span>S</span></div>';
   // Logo goes home; don't silently drop a consultation that hasn't been sent yet.
   document.querySelector('a.brand')?.addEventListener('click', (e) => {
     if (S.caseId && !S.submitted && !S.ended && !confirm("Leave this page? Your notes haven't been sent to your doctor yet.")) e.preventDefault();
   });
   $('#mute-btn').onclick = toggleMute;
   $('#end-btn').onclick = endConsultation;
+  $('#form-btn').onclick = switchToForm;
+  $('#switch-form').onclick = switchToForm;
   $('#photo-btn').onclick = () => openCamera({ body_part: 'affected area', instructions: 'Hold it in good light, about 20 cm from the camera.', capture_type: 'photo' }, true);
   $('#skip-btn').onclick = () => S.demoRunner?.skip();
   document.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && S.demoRunner) S.demoRunner.skip(); });
@@ -135,7 +137,7 @@ async function start() {
 
 // ============================================================ live ElevenLabs agent
 async function startLive() {
-  setMode('connecting', 'Connecting to Ava…');
+  setMode('connecting', 'Connecting to Steve…');
   const lang = S.patient.language || 'en';
   const name = firstName(S.patient.name);
   let firstMessage = (GREETINGS[lang] || GREETINGS.en)(name);
@@ -143,7 +145,7 @@ async function startLive() {
     await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
     setMode('idle', 'Microphone blocked');
-    toast({ title: 'Microphone needed', body: 'Allow microphone access to talk to Ava. You can type your answers instead.', kind: 'emergency', icon: '🎙️' });
+    toast({ title: 'Microphone needed', body: 'Allow microphone access to talk to Steve. You can type your answers instead.', kind: 'emergency', icon: '🎙️' });
     return startSelf();
   }
   if (S.config.nurseIntroVideo && lang === 'en') {
@@ -167,12 +169,14 @@ async function startLive() {
       console.warn('ElevenLabs disconnected:', d);
       if (d.reason && d.reason !== 'user') {
         const why = [d.message, d.closeReason, d.context?.reason, d.closeCode && `code ${d.closeCode}`].filter(Boolean).join(' · ') || d.reason;
-        addMessage('tool', `Call ended by ${d.reason === 'agent' ? 'Ava' : 'an error'}: ${why}`);
+        addMessage('tool', `Call ended by ${d.reason === 'agent' ? 'Steve' : 'an error'}: ${why}`);
         if (d.reason === 'error') toast({ title: 'Voice call dropped', body: why, kind: 'emergency', icon: '!', ms: 15000 });
       }
       if (S.submitted) showResult();
+      else if (S.self) { /* switched to the written form */ }
+      else if (!S.ended && !hasInput()) endNoInput('The call ended before anything was recorded. You can start again or use the written form.');
       else if (!S.ended && S.intake.chief_complaint) {
-        // Call dropped before Ava submitted: send what we have so the doctor isn't left waiting.
+        // Call dropped before Steve submitted: send what we have so the doctor isn't left waiting.
         S.ended = true;
         submitCase({}, 'patient').then(() => showResult());
       }
@@ -191,7 +195,7 @@ async function startLive() {
     console.warn('Start with overrides failed, retrying without:', e);
     try { S.conv = await Conversation.startSession({ ...(await session()), ...callbacks }); }
     catch (e2) {
-      toast({ title: "Couldn't connect to Ava", body: String(e2.message || e2) + ' · Switched to filling the form yourself.', kind: 'emergency', icon: '!', ms: 12000 });
+      toast({ title: "Couldn't connect to Steve", body: String(e2.message || e2) + ' · Switched to filling the form yourself.', kind: 'emergency', icon: '!', ms: 12000 });
       return startSelf();
     }
   }
@@ -204,7 +208,7 @@ function playIntro() {
     const v = document.createElement('video');
     v.className = 'ava-video'; v.src = S.config.nurseIntroVideo; v.playsInline = true; v.autoplay = true;
     $('#ava-stage').appendChild(v);
-    setMode('speaking', 'Ava is introducing herself');
+    setMode('speaking', 'Steve is introducing himself');
     const done = () => { v.remove(); resolve(); };
     v.onended = done; v.onerror = done;
     v.play().catch(done);
@@ -245,13 +249,14 @@ function renderFields(changed = []) {
   $('#topics').innerHTML = topicHtml;
   const covered = TOPICS.filter(([, keys]) => keys.some(has)).length;
   $('#ring-fg').style.strokeDashoffset = String(125.66 * (1 - covered / TOPICS.length));
-  $('#file-sub').textContent = S.submitted ? 'Sent to your doctor ✓' : covered ? `${covered} of ${TOPICS.length} topics covered` : (S.self ? 'Updates as you fill in the form' : 'Ava writes these as you talk');
+  const sp = $('#stage-prog'); if (sp) sp.style.width = `${Math.round((covered / TOPICS.length) * 100)}%`;
+  $('#file-sub').textContent = S.submitted ? 'Sent to your doctor ✓' : covered ? `${covered} of ${TOPICS.length} topics covered` : (S.self ? 'Updates as you fill in the form' : 'Steve writes these as you talk');
 
   // notes: only filled fields, each animates in once, then just updates
   const list = $('#notes');
   const filled = FIELDS.filter(([k]) => has(k));
   if (!filled.length) {
-    if (!list.querySelector('.notes-empty')) list.innerHTML = '<div class="notes-empty"><div><div class="dots"><span></span><span></span><span></span></div><p style="margin:12px 0 0">' + (S.self ? 'Your notes will appear here<br/>as you answer.' : 'Ava\'s notes will appear here<br/>as you talk.') + '</p></div></div>';
+    if (!list.querySelector('.notes-empty')) list.innerHTML = '<div class="notes-empty"><div><div class="dots"><span></span><span></span><span></span></div><p style="margin:12px 0 0">' + (S.self ? 'Your notes will appear here<br/>as you answer.' : 'Steve\'s notes will appear here<br/>as you talk.') + '</p></div></div>';
     return;
   }
   list.querySelector('.notes-empty')?.remove();
@@ -317,7 +322,7 @@ async function submitCase(p, by) {
   renderFields([]);
   addMessage('tool', `✓ Case ${S.caseId} sent to ${S.doctor?.name || 'the doctor'}`);
   chime('success');
-  // Let Ava say goodbye, then move to the results screen.
+  // Let Steve say goodbye, then move to the results screen.
   setTimeout(() => { if (!S.ended) { S.conv?.endSession?.(); showResult(); } }, S.demo ? 6000 : 9000);
   return `Notes sent to ${S.doctor?.name || 'the doctor'} for the patient's appointment (${S.patient?.appointment || 'today'}). Say ONE short goodbye sentence: their doctor has everything now, and call 111 if it gets worse.`;
 }
@@ -342,7 +347,7 @@ function addMessage(role, text, eventId) {
   const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
   el.innerHTML = S.transcript.map((m) => m.role === 'tool'
     ? `<div class="msg tool">${esc(m.text)}</div>`
-    : `<div class="msg ${m.role}"><small>${m.role === 'agent' ? 'Ava' : esc(firstName(S.patient?.name))}</small>${esc(m.text)}</div>`).join('');
+    : `<div class="msg ${m.role}"><small>${m.role === 'agent' ? 'Steve' : esc(firstName(S.patient?.name))}</small>${esc(m.text)}</div>`).join('');
   if (nearBottom) el.scrollTop = el.scrollHeight;
   if (role !== 'tool') sync();
 }
@@ -351,7 +356,21 @@ function setMode(mode, label) {
   S.mode = mode;
   const st = $('#ava-status');
   st.className = `status ${mode}`;
-  st.querySelector('span').textContent = label || { speaking: 'Ava is speaking', listening: 'Listening… go ahead', connecting: 'Connecting…', ended: 'Call ended', idle: 'Ready' }[mode] || mode;
+  st.querySelector('span').textContent = label || { speaking: 'Steve is speaking', listening: 'Listening… go ahead', connecting: 'Connecting…', ended: 'Call ended', idle: 'Ready' }[mode] || mode;
+}
+
+// Patient would rather type than talk: stop the voice call and open the written form, keeping anything Steve has already noted.
+function switchToForm() {
+  if (S.self) return;
+  S.demoRunner?.stop();
+  try { S.conv?.endSession(); } catch {}
+  S.conv = null; S.muted = false; S.ended = false;
+  $('#live-pill').classList.add('hidden');
+  $('#mute-btn').classList.remove('on');
+  setMode('idle', 'Switched to the form');
+  orbSource = () => ({ out: 0, inp: 0 });
+  startSelf();
+  toast({ title: 'Switched to the written form', body: S.intake.chief_complaint ? 'What Steve already noted is filled in. Check it and carry on.' : 'Type your answers, or tap the mic on any box.', icon: '⌨️' });
 }
 
 function toggleMute() {
@@ -362,13 +381,23 @@ function toggleMute() {
   $('#mute-btn .l').textContent = S.muted ? 'Unmute' : 'Mute';
 }
 
+// Nothing was said or recorded: stay on the page (the Home button in the top bar leads back to the homepage).
+const hasInput = () => !!(S.intake.chief_complaint || S.transcript.some((m) => m.role === 'user'));
+function endNoInput(msg = 'Nothing was recorded, so no case was sent.') {
+  S.ended = true;
+  S.demoRunner?.stop();
+  try { S.conv?.endSession?.(); } catch {}
+  setMode('ended', 'Call ended');
+  toast({ title: 'Consultation ended', body: msg, icon: 'ℹ', ms: 4000 });
+}
+
 function endConsultation() {
   S.ended = true;
   S.demoRunner?.stop();
   try { S.conv?.endSession(); } catch {}
   if (S.submitted) showResult();
-  else if (S.intake.chief_complaint) submitCase({}, 'patient').then(() => showResult()); // send what Ava has so far
-  else { setMode('ended', 'Call ended'); toast({ title: 'Consultation ended', body: 'Nothing was recorded yet, so no case was sent.', icon: 'ℹ' }); }
+  else if (S.intake.chief_complaint) submitCase({}, 'patient').then(() => showResult()); // send what Steve has so far
+  else endNoInput('Nothing was recorded, so no case was sent.');
 }
 
 function composeSummary(i) {
@@ -382,7 +411,7 @@ function composeSummary(i) {
     i.aggravating_relieving && `${i.aggravating_relieving}`,
     i.red_flags && `red flags: ${i.red_flags}`,
   ].filter(Boolean);
-  return parts.length ? parts.join('; ') + (S.self ? '. (Written by the patient using the self-service form.)' : '. (Auto-summary: intake ended before Ava summarised.)') : '';
+  return parts.length ? parts.join('; ') + (S.self ? '. (Written by the patient using the self-service form.)' : '. (Auto-summary: intake ended before Steve summarised.)') : '';
 }
 
 // ============================================================ camera
@@ -392,7 +421,7 @@ function openCamera(p = {}, manual = false) {
     const modal = $('#camera');
     const part = p.body_part || 'affected area';
     const wantVideo = p.capture_type === 'video';
-    $('#cam-title').textContent = manual ? 'Add a photo for your doctor' : `Ava asked to see your ${part}`;
+    $('#cam-title').textContent = manual ? 'Add a photo for your doctor' : `Steve asked to see your ${part}`;
     $('#cam-instr').textContent = p.instructions || 'Hold it in good light, about 20 cm from the camera.';
     modal.classList.remove('hidden');
     addMessage('tool', `📷 Camera opened: ${part}`);
@@ -589,7 +618,7 @@ function renderResult() {
     </section>
     <div class="grid2 fade-up" style="--d:3">
       <div class="card">
-        <div class="card-title">What you told Ava</div>
+        <div class="card-title">What you told Steve</div>
         <h3 style="font-size:17px;margin-bottom:10px">${esc(i.chief_complaint || 'Your symptoms')}</h3>
         <dl class="kv" style="grid-template-columns:90px 1fr">
           ${i.onset ? `<dt>Started</dt><dd>${esc(i.onset)}</dd>` : ''}
@@ -681,7 +710,7 @@ async function uploadFiles(files) {
 // ============================================================ speech + orb
 function pickVoice(lang = 'en-GB', male = false) {
   const vs = speechSynthesis.getVoices();
-  const pref = male ? /daniel|george|male|arthur|rishi/i : /female|serena|kate|libby|sonia|martha|google uk english female|samantha|karen|moira/i;
+  const pref = male ? /daniel|google uk english male|oliver|arthur|george|male|rishi/i : /female|serena|kate|libby|sonia|martha|google uk english female|samantha|karen|moira/i;
   return vs.find((v) => v.lang === lang && pref.test(v.name)) || vs.find((v) => v.lang === lang) || vs.find((v) => v.lang.startsWith('en'));
 }
 function speak(text, { lang = 'en-GB', male = false, rate = 1.03 } = {}) {
@@ -703,33 +732,54 @@ let orbSource = () => ({ out: S.mode === 'speaking' ? 0.35 + 0.25 * Math.sin(Dat
 function drawOrb() {
   const cv = $('#orb'); const g = cv.getContext('2d');
   const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2;
+  const N = 72, hold = new Array(N).fill(0);
   let smOut = 0, smIn = 0;
   const frame = () => {
     const { out, inp } = orbSource();
-    smOut += (Math.min(1, out * 1.6) - smOut) * 0.18;
-    smIn += (Math.min(1, inp * 2.2) - smIn) * 0.18;
+    smOut += (Math.min(1, out * 1.6) - smOut) * 0.16;
+    smIn += (Math.min(1, inp * 2.2) - smIn) * 0.16;
+    const e = Math.max(smOut, smIn), t = Date.now() / 1000, base = W * 0.285;
     g.clearRect(0, 0, W, H);
-    const t = Date.now() / 1000;
-    const base = W * 0.3;
-    const layers = [
-      { col: [15, 155, 142], amp: 26 + smOut * 70, sp: 1.2, a: 0.16 + smOut * 0.22 },
-      { col: [109, 106, 254], amp: 18 + smIn * 70, sp: -0.9, a: 0.12 + smIn * 0.3 },
-      { col: [15, 155, 142], amp: 10 + smOut * 40, sp: 2.1, a: 0.22 },
+    g.globalCompositeOperation = 'lighter';
+    // soft aurora blobs: teal when Steve talks, indigo when the patient does, a warm touch underneath
+    const blobs = [
+      { col: [185, 240, 210], ph: 0, sp: 0.7, amp: 0.10 + smOut * 0.22, a: 0.30 },
+      { col: [95, 207, 165], ph: 2.1, sp: -0.55, amp: 0.10 + smIn * 0.24 + smOut * 0.06, a: 0.28 },
+      { col: [197, 242, 107], ph: 4.2, sp: 0.9, amp: 0.07 + e * 0.16, a: 0.20 },
+      { col: [120, 200, 220], ph: 1.1, sp: 0.45, amp: 0.05 + e * 0.12, a: 0.16 },
     ];
-    for (const L of layers) {
+    for (const L of blobs) {
       g.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const a = (i / 120) * Math.PI * 2;
-        const r = base + Math.sin(a * 3 + t * L.sp) * L.amp * 0.5 + Math.sin(a * 5 - t * L.sp * 1.3) * L.amp * 0.35 + Math.sin(a * 2 + t) * 6;
+      for (let i = 0; i <= 140; i++) {
+        const a = (i / 140) * Math.PI * 2;
+        const n = Math.sin(a * 3 + t * L.sp + L.ph) * 0.5 + Math.sin(a * 5 - t * L.sp * 1.4 + L.ph) * 0.3 + Math.sin(a * 2 + t * 0.8) * 0.2;
+        const r = base * (1 + n * L.amp * 1.6) + 6 * Math.sin(t * 1.3 + L.ph);
         const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
         i ? g.lineTo(x, y) : g.moveTo(x, y);
       }
       g.closePath();
-      const grd = g.createRadialGradient(cx, cy, base * 0.4, cx, cy, base * 1.4);
-      grd.addColorStop(0, `rgba(${L.col},${L.a})`); grd.addColorStop(1, `rgba(${L.col},0)`);
+      const grd = g.createRadialGradient(cx, cy, base * 0.25, cx, cy, base * 1.45);
+      grd.addColorStop(0, `rgba(${L.col},${L.a + e * 0.2})`); grd.addColorStop(1, `rgba(${L.col},0)`);
       g.fillStyle = grd; g.fill();
-      g.strokeStyle = `rgba(${L.col},${Math.min(0.7, L.a + 0.18)})`; g.lineWidth = 2.5; g.stroke();
+      g.strokeStyle = `rgba(${L.col},${0.3 + e * 0.4})`; g.lineWidth = 2; g.stroke();
     }
+    // radial level bars: the voice made visible
+    const inner = base * 1.18; g.lineCap = 'round'; g.lineWidth = 3;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+      const wob = (Math.sin(i * 0.7 + t * 5) + Math.sin(i * 1.9 - t * 3.3) + 2) / 4;
+      hold[i] += (e * wob - hold[i]) * 0.35;
+      const idle = S.mode === 'connecting' ? (Math.sin(t * 3 + i * 0.5) + 1) * 2 : 0;
+      const len = 4 + hold[i] * base * 0.34 + idle;
+      const hue = smIn > smOut ? 75 + (i / N) * 25 : 140 + (i / N) * 30; // patient: blue to lavender, Nura: teal to lavender
+      g.strokeStyle = `hsla(${hue},88%,68%,${0.3 + hold[i] * 0.7})`;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      g.lineTo(cx + Math.cos(a) * (inner + len), cy + Math.sin(a) * (inner + len));
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.beginPath(); g.arc(cx, cy, base * 1.1, 0, Math.PI * 2); g.lineWidth = 1.5; g.strokeStyle = `rgba(255,255,255,${0.10 + e * 0.18})`; g.stroke();
     requestAnimationFrame(frame);
   };
   frame();
@@ -743,7 +793,7 @@ function runDemo() {
   const name = firstName(S.patient.name);
   const doc = S.doctor?.name || 'the doctor';
   const script = [
-    { a: `Hi ${name}, I'm Ava. Before your appointment, tell me what's been bothering you.` },
+    { a: `Hi ${name}, I'm Steve. Before your appointment, tell me what's been bothering you.` },
     { u: "I've got an itchy red rash on my forearm.", tool: ['update_case_file', { chief_complaint: 'Itchy red rash on left forearm', site: 'Left forearm', character: 'Red, raised, itchy' }] },
     { a: 'Got it. When did it start, and how bad is it out of ten?' },
     { u: 'Three days ago, after I changed washing powder. About a six.', tool: ['update_case_file', { onset: '3 days ago, after switching to a new washing powder', duration: '3 days, spreading slowly', severity: 6 }] },
@@ -763,7 +813,7 @@ function runDemo() {
   };
   const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); skipFlag = () => { clearTimeout(t); r(); }; });
   (async () => {
-    setMode('connecting', 'Connecting to Ava…');
+    setMode('connecting', 'Connecting to Steve…');
     await wait(900);
     $('#live-pill').classList.remove('hidden');
     for (const step of script) {
@@ -771,7 +821,7 @@ function runDemo() {
       if (step.a) {
         setMode('speaking');
         addMessage('agent', step.a);
-        await Promise.race([speak(step.a), new Promise((r) => (skipFlag = r))]);
+        await Promise.race([speak(step.a, { male: true }), new Promise((r) => (skipFlag = r))]);
         await wait(250);
       }
       if (step.u) {
@@ -787,7 +837,7 @@ function runDemo() {
       }
       if (step.tool) {
         const [name, args] = step.tool;
-        setMode('listening', name === 'request_visual_evidence' ? 'Waiting for your photo…' : 'Ava is updating your file…');
+        setMode('listening', name === 'request_visual_evidence' ? 'Waiting for your photo…' : 'Steve is updating your file…');
         await clientTools[name](args);
         await wait(300);
       }
@@ -891,7 +941,7 @@ function checkRedFlags() {
 }
 
 async function toggleDictation(k) {
-  if (G.on) pauseGuide('Paused while you dictate. Press resume to carry on with Ava.', false);
+  if (G.on) pauseGuide('Paused while you dictate. Press resume to carry on with Steve.', false);
   if (dict.key === k) return stopDictation();
   stopDictation();
   const ta = $(`#sf-${k}`), box = ta.closest('.sf');
@@ -978,7 +1028,7 @@ async function selfSubmit() {
 // ---- "Say it all in one go": one long answer (e.g. Wispr Flow dictation) sorted into the fields
 function openNarrative() {
   stopDictation();
-  if (G.on) pauseGuide('Paused. Press resume to carry on with Ava.', false);
+  if (G.on) pauseGuide('Paused. Press resume to carry on with Steve.', false);
   const m = $('#narr'), ta = $('#narr-text');
   $('#narr-qs').innerHTML = ['What is wrong', 'When it started', 'Where', 'What it feels like', 'How bad (0–10)', 'Better / worse', 'Other symptoms', 'Warning signs', 'Conditions', 'Medicines', 'Allergies', 'Your worry'].map((q) => `<span>${q}</span>`).join('');
   if (!ta.value && S.narrative) ta.value = S.narrative;
@@ -1016,7 +1066,7 @@ function openNarrative() {
 }
 
 // ============================================================ guided voice questions
-// Ava (ElevenLabs voice) asks every question in turn; the patient answers out loud.
+// Steve (ElevenLabs voice) asks every question in turn; the patient answers out loud.
 // No answer twice, "type", or no working mic → that question switches to typing.
 const ASK = {
   chief_complaint: (n) => `${n ? n + ', w' : 'W'}hat's the main problem you'd like the doctor to know about?`,
@@ -1049,13 +1099,13 @@ function initGuide() {
   $('#g-repeat').onclick = () => { if (G.on) askAgain(); };
   $('#g-skip').onclick = () => { if (G.on) nextQuestion(true); };
   $('#g-type').onclick = () => { if (G.on) switchToTyping(G.idx, 'Type your answer below, then press resume for the next question.'); };
-  // typing anywhere in the form pauses Ava so she doesn't talk over you
+  // typing anywhere in the form pauses Steve so he doesn't talk over you
   $('#self-form').addEventListener('keydown', (e) => { if (G.on && e.key.length === 1) pauseGuide('Paused while you type. Press resume to carry on with voice.', false); });
-  // Ava stays quiet until the patient chooses to turn the voice on
+  // Steve stays quiet until the patient chooses to turn the voice on
   setPhase('idle');
   $('#guide').classList.add('ready');
   $('#g-toggle').textContent = '🔊 Start voice questions';
-  setGuideText('Want Ava to read the questions out?', 'Tap the button and she’ll ask each one out loud. Or just type below.');
+  setGuideText('Want Steve to read the questions out?', 'Tap the button and he’ll ask each one out loud. Or just type below.');
 }
 
 function setPhase(p) { $('#guide').dataset.phase = p; }
@@ -1073,8 +1123,8 @@ async function runGuide(auto = false) {
   $('#g-toggle').textContent = '⏸ Pause';
   if (!G.started) {
     G.started = true;
-    const ok = await gSpeak(`Hi ${firstName(S.patient?.name) || 'there'}, I'm Ava. I'll ask you a few quick questions for your doctor. Just answer out loud after each one, or say skip if you're not sure.`, t, 'Hello');
-    if (ok === 'blocked') { G.started = false; G.on = false; setPhase('idle'); $('#guide').classList.add('ready'); $('#g-toggle').textContent = '🔊 Start voice questions'; setGuideText('Ava will ask you each question', 'Press start and answer out loud. Say “skip” if you don’t know.'); return; }
+    const ok = await gSpeak(`Hi ${firstName(S.patient?.name) || 'there'}, I'm Steve. I'll ask you a few quick questions for your doctor. Just answer out loud after each one, or say skip if you're not sure.`, t, 'Hello');
+    if (ok === 'blocked') { G.started = false; G.on = false; setPhase('idle'); $('#guide').classList.add('ready'); $('#g-toggle').textContent = '🔊 Start voice questions'; setGuideText('Steve will ask you each question', 'Press start and answer out loud. Say “skip” if you don’t know.'); return; }
     if (t !== G.token) return;
   }
   // resume from the first unanswered question at or after the current one
@@ -1219,8 +1269,8 @@ async function gSpeak(text, t, step) {
   if (G.voice === 'browser') {
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-GB'; u.rate = 1.02;
-      const v = speechSynthesis.getVoices().find((x) => /en-GB/i.test(x.lang) && /female|serena|kate|libby|sonia|martha/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /en-GB/i.test(x.lang));
+      u.lang = 'en-GB'; u.rate = 1.0; u.pitch = 0.92;
+      const v = speechSynthesis.getVoices().find((x) => /en-GB/i.test(x.lang) && /daniel|google uk english male|oliver|arthur|george|male/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /en-GB/i.test(x.lang));
       if (v) u.voice = v;
       let started = false;
       u.onstart = () => { started = true; };

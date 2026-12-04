@@ -3,3 +3,7 @@ data/
 public/media/*
 !public/media/.gitkeep
 node_modules/
+
+# local scratch
+_to_delete/
+design-backup/
