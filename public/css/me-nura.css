@@ -1,0 +1,57 @@
+/* Patient dashboard (me.html): match the Nura Health website.
+   Same Inter Tight, lighter weights, tighter headings, mono micro-labels, flat white cards on sand, pill buttons. */
+body { font-family: var(--font); background: var(--sand); color: var(--text); letter-spacing: -.005em; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+b, strong { font-weight: 600; }
+
+/* top bar */
+.topbar { background: rgba(247,244,236,.82); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 500; font-size: 18px; letter-spacing: -.035em; }
+.brand small { font-family: var(--mono); font-weight: 400; font-size: 11.5px; letter-spacing: .02em; color: var(--muted); }
+.pill { font-weight: 500; background: #fff; border: 1px solid var(--line); }
+
+/* headings */
+.hello { margin-bottom: 26px; }
+.hello h1 { font-size: clamp(30px, 4vw, 42px); font-weight: 500; letter-spacing: -.045em; line-height: 1.05; }
+.hello p { font-size: 15.5px; }
+.active-h h2 { font-size: 23px; font-weight: 500; letter-spacing: -.04em; }
+.card h2, .card h3 { font-weight: 500; letter-spacing: -.035em; }
+
+/* cards and micro-labels */
+.card { border-radius: 22px; box-shadow: none; padding: 24px; }
+.card-title, .hgroup small { font-family: var(--mono); font-size: 11.5px; font-weight: 400; letter-spacing: .02em; text-transform: none; color: var(--muted); }
+.hgroup small { font-size: 11.5px; margin-bottom: 8px; }
+
+/* progress tracker */
+.tst .b { font-weight: 500; font-family: var(--mono); font-size: 12.5px; }
+.tst b { font-size: 13.5px; font-weight: 500; }
+.tst span { font-size: 12.5px; }
+.track .ln { height: 2px; }
+.tst.now .b { box-shadow: 0 0 0 5px var(--accent-soft); }
+
+/* clinician block, appointments, history */
+.with { background: var(--accent-soft); border: 1px solid #cfe3d8; border-radius: 18px; }
+.with b { font-size: 16px; font-weight: 500; letter-spacing: -.02em; }
+.cal { border-radius: 14px; border-color: var(--line); }
+.cal small { font-weight: 500; font-family: var(--mono); letter-spacing: .04em; }
+.cal b { font-weight: 500; letter-spacing: -.03em; }
+.appt .t b { font-weight: 500; font-size: 15px; }
+.msg p { font-size: 15px; line-height: 1.5; }
+.hchip { font-weight: 500; background: var(--sand-2); border: 1px solid var(--line); }
+.hchip.warn { background: #fbefe0; color: #8a4318; border-color: #f0d8bd; }
+.past time { font-size: 12px; }
+.badge-new { font-weight: 500; font-family: var(--mono); letter-spacing: .02em; background: var(--accent); }
+
+/* buttons and inputs */
+.btn { font-family: var(--font); font-weight: 500; border-radius: 999px; letter-spacing: -.01em; box-shadow: none; }
+.btn:hover { box-shadow: none; transform: none; }
+.btn-primary { background: var(--g-900); }
+.btn-accent { background: var(--accent); box-shadow: none; }
+.btn-sm { border-radius: 999px; padding: 7px 14px; }
+label.field { font-weight: 500; }
+.find input, .contact-row input, input, select, textarea { font-family: var(--font); background: #fff; border: 1px solid var(--line-2); border-radius: 12px; }
+.find h1, .find h2 { font-weight: 500; letter-spacing: -.04em; }
+
+/* help card in the website's deep green */
+.help { background: var(--g-900); }
+.help .card-title { color: rgba(255,255,255,.55); }
+.help a { color: var(--lime); font-weight: 500; }
